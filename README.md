@@ -5,11 +5,12 @@ Uygulamalar soldaki çubuktadır. **Yıkama Testi** kayıt tutar; **Pompa Hesab�
 
 ## Yıkama Testi
 
-- **Yeni test:** firma, makine modeli, makine ve test tipi, tank sayısı.
-- Her testin sürümleri vardır (V1, V2…). **Yeni sürüm** ayarları kopyalar, sonucu boş bırakır.
+- **Yeni test:** firma, makine modeli, makine ve test tipi, tank sayısı. Makine tipi modelden seçilir (VDL tambur, KNV konveyör, LYM, RTS, KBN kabin) ve formu belirler.
+- Her testin sürümleri vardır (V1, V2…). **Yeni sürüm** parçayı ve ayarları kopyalar, sonucu boş bırakır. Sayfanın üstünde önceki sürüme göre ne değiştiği yazar; **Karşılaştır** bütün sürümleri yan yana gösterir.
+- **Parça ve kir** girilince geçmişteki benzer testler çıkar; **Ayarlarını al** o testin tank, makine ve kurutma ayarlarını getirir.
 - Yazdığınız kutudan çıkınca kaydedilir, ayrıca Kaydet'e basılmaz.
-- **Sonuç:** uygun / kısmen / uygun değil, mürekkep testi, kalan kir, en büyük partikül, notlar.
-- **Fotoğraf, PDF, video:** düğmeyle, sürükleyerek ya da yapıştırarak; dosya başına en çok 100 MB.
+- **Sonuç:** gözle kontrol ve mürekkep testi girilince uygun / kısmen / uygun değil önerilir, karar sizindir. Kusur varsa **Sonraki denemede** ne denenebileceği yazar. Kurallar: `js/yikamabilgi.js`.
+- **Fotoğraf, PDF, video:** düğmeyle, sürükleyerek ya da yapıştırarak; dosya başına en çok 100 MB. Yıkamadan önce ve sonra etiketli fotoğraflar raporda yan yana çıkar.
 - **PDF rapor:** açık sürümün müşteri raporu, Türkçe, İngilizce, Almanca. Fotoğraflar ve öteki sürümler seçilir. Testin notu kendiliğinden girmez; rapora yazılan not çevrilmez.
 - **Excel:** bütün testler ya da tek test.
 

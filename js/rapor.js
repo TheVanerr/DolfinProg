@@ -2,7 +2,7 @@
    { tur: 'ozet', degerler: [{ ad, deger, birim }], alt, renk: [yazı, zemin] } · { tur: 'bilgi', baslik, satirlar: [[ad, değer]] } (iki sütun) ·
    { tur: 'tablo', baslik, basliklar: [yazı], satirlar: [[yazı]], kalin: satır no } · { tur: 'grafik', baslik, seriler: [{ ad, renk, kesik, noktalar }], nokta: { x, y, ad }, xAd, yAd, enX, enY } ·
    { tur: 'uyari', baslik, liste: [{ ne: 'hata' | 'uyari' | 'bilgi', yazi }] } · { tur: 'not', baslik, satirlar: [yazı], koyu } ·
-   { tur: 'foto', baslik, resimler: [{ veri: JPEG, en, boy }] } (sırada iki tane; aynı nesne her dilde bir kez gömülür) */
+   { tur: 'foto', baslik, resimler: [{ veri: JPEG, en, boy }], yazilar: [yazı] } (sırada iki tane; aynı nesne her dilde bir kez gömülür) */
 
 import { adimlar } from './cizim.js';
 import { DILLER, sayici, secici } from './dil.js';
@@ -137,17 +137,18 @@ export async function raporYaz(sayfalar, { normal, kalin, logo }, tarih = new Da
         y += boy + 4;
       }
     },
-    foto({ baslik, resimler }) {
+    foto({ baslik, resimler, yazilar = [] }) {
       const ara = 14;
       const en = (EN - ara) / 2;
       const olcu = resimler.map((x) => { const o = Math.min(en / x.en, 215 / x.boy); return [x.en * o, x.boy * o]; });
-      altBaslik(baslik, Math.max(...olcu.slice(0, 2).map(([, b]) => b)) + 8);
+      altBaslik(baslik, Math.max(...olcu.slice(0, 2).map(([, b]) => b)) + 21);
       y += 4;
       for (let i = 0; i < resimler.length; i += 2) {
         const boy = Math.max(...olcu.slice(i, i + 2).map(([, b]) => b));
-        yer(boy + 12);
-        resimler.slice(i, i + 2).forEach((x, k) => p.resim(fotoAd.get(x), SOL + k * (en + ara), y, ...olcu[i + k]));
-        y += boy + 12;
+        const alt = yazilar[i] || yazilar[i + 1] ? 13 : 0;
+        yer(boy + alt + 12);
+        resimler.slice(i, i + 2).forEach((x, k) => { p.resim(fotoAd.get(x), SOL + k * (en + ara), y, ...olcu[i + k]); if (yazilar[i + k]) p.metin(SOL + k * (en + ara), y + boy + 11, yazilar[i + k], { boy: 9, kalin: true }); });
+        y += boy + alt + 12;
       }
     },
     not({ baslik, satirlar, koyu }) {

@@ -3,7 +3,11 @@
    ve adlar _ ile biter. */
 
 const SU_ = { sebeke: 'Şebeke', aritilmis: 'Arıtılmış' };
-const KURUTMA_ = { normal: 'Normal', vakum: 'Vakum', hava: 'Hava üflemeli' };
+/* Seçeneklerin adları: [Türkçe, İngilizce, Almanca] */
+export const KURUTMA_ = { normal: ['Normal', 'Standard', 'Standard'], vakum: ['Vakum', 'Vacuum', 'Vakuum'], hava: ['Hava üflemeli', 'Hot air blowing', 'Heißluft'] };
+export const MALZEME_ = { celik: ['Çelik', 'Steel', 'Stahl'], paslanmaz: ['Paslanmaz', 'Stainless steel', 'Edelstahl'], dokum: ['Döküm', 'Cast iron', 'Gusseisen'], aluminyum: ['Alüminyum', 'Aluminium', 'Aluminium'], pirinc: ['Pirinç, bakır', 'Brass, copper', 'Messing, Kupfer'], kaplamali: ['Kaplamalı, boyalı', 'Coated, painted', 'Beschichtet, lackiert'], plastik: ['Plastik', 'Plastic', 'Kunststoff'] };
+export const KIR_ = { yag: ['Yağ', 'Oil', 'Öl'], gres: ['Gres', 'Grease', 'Fett'], talas: ['Talaş, çapak', 'Chips, burrs', 'Späne, Grate'], tuz: ['Tuz kaplama', 'Salt coating', 'Salzschicht'], pas: ['Pas', 'Rust', 'Rost'], toz: ['Toz', 'Dust', 'Staub'], macun: ['Taşlama, polisaj artığı', 'Grinding, polishing residue', 'Schleif-, Polierreste'] };
+export const KUSUR_ = { yok: ['Kusur yok', 'No defects', 'Keine Mängel'], yag: ['Yağ kaldı', 'Oil remains', 'Ölreste'], capak: ['Talaş, çapak kaldı', 'Chips remain', 'Spänereste'], ic: ['İç kısım kirli', 'Inside not clean', 'Innen nicht sauber'], suLekesi: ['Su lekesi', 'Water spots', 'Wasserflecken'], sicaklikLekesi: ['Sıcaklık lekesi', 'Heat stains', 'Anlauffarben'], kurumadi: ['Tam kurumadı', 'Not fully dry', 'Nicht ganz trocken'], gollenme: ['Su göllendi', 'Water pooling', 'Wasseransammlung'] };
 const SONUC_ = { uygun: 'Uygun', kismen: 'Kısmen uygun', degil: 'Uygun değil' };
 
 /** Sayıysa sayı, değilse yazı: Excel'de toplanabilsin */
@@ -27,6 +31,16 @@ export function karisim_(tank) {
   return { kimyasal: yuvarla_(hacim * oran / 100), su: yuvarla_(hacim * (100 - oran) / 100) };
 }
 
+/** Konveyörde banyoda kalma süresi (dk): bölge boyu / bant hızı; hesaplanamıyorsa null */
+export function sureHesap_(tank, surum) {
+  const boy = sayi_(tank.bolge);
+  const hiz = sayi_(surum.bantHiz);
+  return typeof boy === 'number' && typeof hiz === 'number' && boy > 0 && hiz > 0 ? yuvarla_(boy / hiz) : null;
+}
+function secimAdlari_(v, liste) {
+  return String(v || '').split(',').filter(Boolean).map(function (k) { return liste[k] ? liste[k][0] : k; }).join('; ');
+}
+
 /** Silinmemiş sürümler, numara sırasıyla */
 export function surumler_(kayit) {
   return (kayit.surumler || []).filter(function (s) { return !s.silindi; })
@@ -46,23 +60,25 @@ export function tablolar_(kayitlar) {
         const kim = [k.firma, k.model, 'V' + s.no, tarih_(s.tarih)];
         adlar[s.id] = 'V' + s.no;
         testler.push(kim.concat([k.makineTipi, k.testTipi, (s.tanklar || []).length, SONUC_[s.sonuc] || '', sayi_(s.murekkep), sayi_(s.kirlilik), sayi_(s.partikul),
-          sayi_(s.hedef), sayi_(s.yikanan), sayi_(s.kurutmaSicaklik), sayi_(s.kurutmaSure), KURUTMA_[s.kurutmaTipi] || s.kurutmaTipi || '',
-          sayi_(s.tamburHz), sayi_(s.tamburDevir), sayi_(s.sepetHz), sayi_(s.sepetDevir), s.notlar || '']));
+          sayi_(s.hedef), sayi_(s.yikanan), sayi_(s.kurutmaSicaklik), sayi_(s.kurutmaSure), secimAdlari_(s.kurutmaTipi, KURUTMA_),
+          sayi_(s.tamburHz), sayi_(s.tamburDevir), sayi_(s.sepetHz), sayi_(s.sepetDevir), sayi_(s.bantHiz), sayi_(s.basinc), sayi_(s.vibrasyon), sayi_(s.kgSaat),
+          s.parcaAd || '', secimAdlari_(s.parcaMalzeme, MALZEME_), sayi_(s.parcaGram), s.parcaOlcu || '', s.parcaDelik === 'evet' ? 'Var' : '', secimAdlari_(s.kir, KIR_), secimAdlari_(s.kusur, KUSUR_), sayi_(s.sinirMurekkep), s.notlar || '']));
         (s.tanklar || []).forEach(function (t, i) {
           const c = karisim_(t);
-          tanklar.push(kim.concat([i + 1, t.kimyasal || '', sayi_(t.sicaklik), sayi_(t.hacim), sayi_(t.oran), c ? c.kimyasal : '', c ? c.su : '', SU_[t.su] || t.su || '', sayi_(t.sure)]));
+          tanklar.push(kim.concat([i + 1, t.kimyasal || '', sayi_(t.sicaklik), sayi_(t.hacim), sayi_(t.oran), c ? c.kimyasal : '', c ? c.su : '', SU_[t.su] || t.su || '', sayi_(t.sure) === '' ? (sureHesap_(t, s) || '') : sayi_(t.sure), sayi_(t.bolge)]));
         });
       });
       (k.fotograflar || []).filter(function (f) { return !f.silindi && (!f.surumId || adlar[f.surumId]); }).forEach(function (f) {
-        dosyalar.push([k.firma, k.model, adlar[f.surumId] || '', tarih_(f.olusturma), f.ad || '', f.drive ? 'https://drive.google.com/file/d/' + f.drive + '/view' : 'henüz gönderilmedi']);
+        dosyalar.push([k.firma, k.model, adlar[f.surumId] || '', tarih_(f.olusturma), { once: 'Önce', sonra: 'Sonra' }[f.asama] || '', f.ad || '', f.drive ? 'https://drive.google.com/file/d/' + f.drive + '/view' : 'henüz gönderilmedi']);
       });
     });
   const kimlik = [['Firma', 26], ['Makine modeli', 20], ['Sürüm', 8], ['Tarih', 17]];
   return [
     { ad: 'Testler', satirlar: testler, basliklar: kimlik.concat([['Makine tipi', 12], ['Test tipi', 17], ['Tank sayısı', 11], ['Sonuç', 14], ['Mürekkep testi (mN/m)', 14], ['Kalan kir (mg)', 11], ['En büyük partikül (µm)', 14],
-      ['Hedef parça', 11], ['Yıkanan parça', 11], ['Kurutma (°C)', 11], ['Kurutma (dk)', 11], ['Kurutma tipi', 14], ['Tambur (Hz)', 10], ['Tambur (dev/dk)', 11], ['Sepet (Hz)', 10], ['Sepet (dev/dk)', 11], ['Notlar', 70]]) },
-    { ad: 'Tanklar', satirlar: tanklar, basliklar: kimlik.concat([['Tank no', 9], ['Kimyasal', 24], ['Sıcaklık (°C)', 12], ['Hacim (L)', 10], ['Oran (%)', 10], ['Kimyasal (L)', 12], ['Su (L)', 10], ['Su tipi', 12], ['Süre (dk)', 10]]) },
-    { ad: 'Fotoğraf ve dosyalar', satirlar: dosyalar, basliklar: [['Firma', 26], ['Makine modeli', 20], ['Sürüm', 8], ['Eklendi', 13], ['Dosya', 34], ['Google Drive', 62]] }
+      ['Hedef parça', 11], ['Yıkanan parça', 11], ['Kurutma (°C)', 11], ['Kurutma (dk)', 11], ['Kurutma tipi', 14], ['Tambur (Hz)', 10], ['Tambur (dev/dk)', 11], ['Sepet (Hz)', 10], ['Sepet (dev/dk)', 11], ['Bant hızı (m/dk)', 11], ['Püskürtme (bar)', 11], ['Vibrasyon (s)', 11], ['Yükleme (kg/saat)', 11],
+      ['Parça', 28], ['Malzeme', 16], ['Parça ağırlığı (g)', 11], ['Parça ölçüsü', 18], ['Kör delik', 10], ['Kir', 24], ['Göz kontrolü', 28], ['İstenen mürekkep (mN/m)', 14], ['Notlar', 70]]) },
+    { ad: 'Tanklar', satirlar: tanklar, basliklar: kimlik.concat([['Tank no', 9], ['Kimyasal', 24], ['Sıcaklık (°C)', 12], ['Hacim (L)', 10], ['Oran (%)', 10], ['Kimyasal (L)', 12], ['Su (L)', 10], ['Su tipi', 12], ['Süre (dk)', 10], ['Bölge boyu (m)', 10]]) },
+    { ad: 'Fotoğraf ve dosyalar', satirlar: dosyalar, basliklar: [['Firma', 26], ['Makine modeli', 20], ['Sürüm', 8], ['Eklendi', 13], ['Yıkama', 9], ['Dosya', 34], ['Google Drive', 62]] }
   ];
 }
 

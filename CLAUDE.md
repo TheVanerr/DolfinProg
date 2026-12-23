@@ -8,6 +8,7 @@
 - Birleştirme kuralı iki yerdedir: `js/cekirdek.js` > `birlestir`, `kapi/Kod.gs` > `birlestir_`. Test ikisini karşılaştırır.
 - Hesap sayfaları (`js/pompahesap.js`, `js/havahesap.js`, `js/kapakhesap.js`, `js/isihesap.js`) kayıt tutmaz (kullanıcı kararı); girdiler yalnız `sessionStorage`'dadır. Rapor ve uyarı metni üç dilde (TR, EN, DE) yazılır, `test/rapor.test.js` eksik çeviriyi yakalar. Yıkama testinin iç notu müşteri raporuna kendiliğinden konmaz. Pompa eğrisi `js/pompaveri.js`'e kataloğu ve sayfası yazılmadan eklenmez.
 - `js/tablo.js` kapıda da çalışır (Tablo.gs): ES2019, import yok. Değişince `node araclar/kur.js`.
+- Yıkama önerileri (`js/yikamabilgi.js` > `KURALLAR`) yalnız kullanıcının denediği şeylerdir; tahminle kural eklenmez.
 - Kullanıcı metni yalnız `textContent` ile yazılır (`h()`); `innerHTML` ve dış betik yok (CSP engeller).
 - Görünüm kırmızı beyazdır (kullanıcı kararı).
 - Drive izni `drive.file`'dır. Yeni Apps Script projesi açılmaz: yenisi eskisinin dosyalarını göremez.

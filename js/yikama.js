@@ -8,6 +8,7 @@ import { raporPenceresi } from './hesapsayfa.js';
 import { eminMisiniz, pencere } from './pencere.js';
 import { yikamaRaporu } from './raporyikama.js';
 import { karisim_ as karisim, tablolar_, xlsxParcalari_ } from './tablo.js';
+import { ayarAl, benzerler, degisenler, dolu, karsilastir, KIR, kimyasalAdi, kimyasallar, KUSUR, makineTahmini, MALZEME, MUREKKEP, onerilenSonuc, oneriler, oranUyari, secili, secimDegistir, sureHesap } from './yikamabilgi.js';
 import { dosyalar, MAKINE, sonSurum, sonTarih, surumEkle, surumler, TANK_EN, tankSayisiYaz, tankYaz, TEST_TIPI, testKopyasi, uyar, yeniTest } from './yikamaveri.js';
 import { zipYaz } from './zip.js';
 
@@ -67,8 +68,9 @@ async function raporFotosu(testId, f) {
       return { veri: new Uint8Array(await b.arrayBuffer()), en: t.width, boy: t.height };
     } finally { URL.revokeObjectURL(adres); }
   };
-  try { const v = await depo.orijinal(testId, f); if (v) return await cevir(v, f.tip); } catch { /* küçük resme düşülür */ }
-  try { const k = await depo.kucuk(testId, f); return k ? await cevir(k, 'image/jpeg') : null; } catch { return null; }
+  const etiket = (x) => ({ ...x, asama: f.asama });
+  try { const v = await depo.orijinal(testId, f); if (v) return etiket(await cevir(v, f.tip)); } catch { /* küçük resme düşülür */ }
+  try { const k = await depo.kucuk(testId, f); return k ? etiket(await cevir(k, 'image/jpeg')) : null; } catch { return null; }
 }
 
 function testRaporu(test, surum) {
@@ -117,7 +119,7 @@ async function testPenceresi({ test, kopya } = {}) {
     d.close();
   }) }, h('h2', {}, test ? 'Test bilgileri' : kopya ? 'Yeni test olarak kopyala' : 'Yeni test'),
   metin('firma', 'Firma', { autofocus: !test, list: 'firmalar' }), h('datalist', { id: 'firmalar' }, firmalar.map((f) => h('option', { value: f }))),
-  metin('model', 'Makine modeli', { placeholder: 'KBN 1B 1500, VDL 50…' }),
+  metin('model', 'Makine modeli', { placeholder: 'KBN 1B 1500, VDL 50…', oninput: (e) => { const m = makineTahmini(e.target.value); const g = m && !test && e.target.form.querySelector(`[name=makineTipi][value="${m}"]`); if (g) g.checked = true; } }),
   grup('Makine tipi', secenekler('makineTipi', MAKINE, asil.makineTipi)), grup('Test tipi', secenekler('testTipi', TEST_TIPI, asil.testTipi)),
   !test && !kopya && grup('Tank sayısı', secenekler('tank', Array.from({ length: TANK_EN }, (_, i) => i + 1), 2)),
   h('div', { class: 'pencere-alt' }, dugme('Vazgeç', () => d.close()), h('button', { class: 'btn ana' }, test ? 'Kaydet' : 'Testi aç'))));
@@ -137,7 +139,7 @@ export function listeSayfasi(kok) {
     const f = dosyalar(t);
     return h('a', { class: 'kart', href: yol(t) },
       h('div', { class: 'kart-ust' }, h('div', {}, h('strong', {}, t.firma), h('span', {}, t.model)), f.some((x) => x.kucuk) && kucukCiz(t.id, f.filter((x) => x.kucuk).at(-1))),
-      h('div', { class: 'etiketler' }, h('span', {}, t.makineTipi), h('span', {}, t.testTipi), son && h('span', {}, `${(son.tanklar || []).length} tank`)),
+      h('div', { class: 'etiketler' }, h('span', {}, t.makineTipi), h('span', {}, t.testTipi), son && son.parcaAd && h('span', {}, son.parcaAd), son && h('span', {}, `${(son.tanklar || []).length} tank`)),
       h('div', { class: 'kart-alt' }, rozet(son && son.sonuc), h('span', {}, `${l.length} sürüm`), f.length > 0 && h('span', { class: 'ile' }, simge('resim'), f.length), h('time', {}, gun(sonTarih(t)))));
   };
   const suz = () => {
@@ -157,7 +159,27 @@ export function listeSayfasi(kok) {
   };
 }
 
+/* ── Sürüm karşılaştırma ── */
+
+function karsilastirmaPenceresi(test, acik) {
+  const l = surumler(test);
+  const satirlar = karsilastir(l);
+  const govde = h('tbody', {});
+  const ciz = (hepsi) => govde.replaceChildren(...[['parca', 'Parça'], ['ayar', 'Ayarlar'], ['sonuc', 'Sonuç']].flatMap(([tur, yazi]) => {
+    const x = satirlar.filter((r) => r.tur === tur && (hepsi || tur === 'sonuc' || r.farkli.some(Boolean)));
+    return x.length || tur === 'sonuc' ? [h('tr', { class: 'ara-baslik' }, h('th', { colSpan: l.length + 1 }, yazi)), tur === 'sonuc' && h('tr', {}, h('th', {}, 'Karar'), l.map((s) => h('td', {}, rozet(s.sonuc)))), ...x.map((r) => h('tr', {}, h('th', {}, r.ad), r.degerler.map((v, i) => h('td', { class: r.farkli[i] && tur !== 'sonuc' ? 'degisti' : '' }, v))))].filter(Boolean) : [];
+  }));
+  ciz(false);
+  const d = pencere(h('div', { class: 'pencere' }, h('h2', {}, 'Sürümleri karşılaştır'), h('p', {}, 'Kırmızı kutu, bir önceki sürüme göre değişen ayardır.'),
+    h('div', { class: 'tablo-kay' }, h('table', { class: 'karsilastir' }, h('thead', {}, h('tr', {}, h('th', {}, ''), l.map((s) => h('th', { class: s.id === acik.id ? 'acik' : '' }, `V${s.no}`, h('span', {}, gun(s.tarih)))))), govde)),
+    h('label', { class: 'onay' }, h('input', { type: 'checkbox', onchange: (e) => ciz(e.target.checked) }), 'Değişmeyen ayarlar da görünsün'),
+    h('div', { class: 'pencere-alt' }, dugme('Kapat', () => d.close()))));
+  d.classList.add('genis');
+}
+
 /* ── Test sayfası ── */
+
+let olcumAcik = false; // yeniden çizimde açık kalsın
 
 let bakici = null;
 let bakilan = null; // { test, surum }
@@ -166,7 +188,9 @@ export function kayitSayfasi(kok, id) {
   let test = null;
   let surum = null;
   let bekleyenCizim = false;
-  const s = { baslik: 'Yıkama Testi', altYol, ciz, birak: ekle, yapistir: ekle, kapandi: false };
+  let hepsi = []; // bütün testler: benzerleri ve kimyasal listesi için
+  let bilinen = [];
+  const s = { baslik: 'Yıkama Testi', altYol, ciz, birak: (l) => ekle(l), yapistir: (l) => ekle(l), kapandi: false };
   const surumYaz = guvenli((fn) => { const sid = surum.id; return depo.projeDegistir(id, (t) => fn(t.surumler.find((x) => x.id === sid))); });
   const isaretle = (liste, kid, silindi) => depo.projeDegistir(id, (t) => alanYaz(t[liste].find((x) => x.id === kid), { silindi }));
   const geriAlinir = async (mesaj, liste, kid) => {
@@ -182,7 +206,7 @@ export function kayitSayfasi(kok, id) {
   /* Alanlar */
   const kilit = () => !yazabilir();
   const etiketli = (yazi, girdi) => h('label', { class: 'alan' }, h('span', {}, yazi), girdi);
-  const sayiGirdi = (deger, yaz, ad) => h('input', { class: 'girdi', type: 'text', inputmode: 'decimal', autocomplete: 'off', maxLength: 12, value: deger ?? '', disabled: kilit(), 'aria-label': ad, onchange: (e) => {
+  const sayiGirdi = (deger, yaz, ad, placeholder) => h('input', { placeholder, class: 'girdi', type: 'text', inputmode: 'decimal', autocomplete: 'off', maxLength: 12, value: deger ?? '', disabled: kilit(), 'aria-label': ad, onchange: (e) => {
     const v = e.target.value.trim().replace(',', '.');
     if (v && Number.isNaN(Number(v))) { bildir('Buraya sayı yazın.', { hata: true }); e.target.value = deger ?? ''; return; }
     e.target.value = v;
@@ -192,44 +216,99 @@ export function kayitSayfasi(kok, id) {
   const secim = (deger, liste, yaz) => { const e = h('select', { class: 'girdi', disabled: kilit(), onchange: () => yaz(e.value) }, Object.entries(liste).map(([v, y]) => h('option', { value: v }, y))); e.value = deger; return e; };
   const bolum = (ad, im, ...ic) => h('section', { class: 'bolum' }, h('h2', {}, simge(im), ad), ...ic);
 
+  /** Parmakla seçilen düğmeler. tek: yalnız biri · yok: ötekilerle birlikte olamayan seçenek */
+  const cipler = (yazi, alan, liste, { tek, yok } = {}) => h('div', { class: 'alan genis', role: 'group', 'aria-label': yazi }, h('span', {}, yazi), h('div', { class: 'cipler' }, Object.entries(liste).map(([v, y]) => h('button', { type: 'button', class: `cip ${v === yok ? 'iyi' : ''}`, disabled: kilit(), 'data-cip': `${alan}-${v}`, 'aria-pressed': String(secili(surum[alan]).includes(v)),
+    onclick: () => surumYaz((x) => alanYaz(x, { [alan]: tek ? (x[alan] === v ? '' : v) : secimDegistir(x[alan], v, yok) })) }, Array.isArray(y) ? y[0] : y))));
+  const yaziGirdi = (yazi, alan, ek) => etiketli(yazi, h('input', { class: 'girdi', value: surum[alan] || '', maxLength: 80, autocomplete: 'off', disabled: kilit(), onchange: (e) => surumYaz((x) => alanYaz(x, { [alan]: e.target.value.trim() })), ...ek }));
+
+  function parcaCiz() {
+    return bolum('Parça ve kir', 'pano', h('div', { class: 'alanlar' },
+      h('div', { class: 'genis' }, yaziGirdi('Parça', 'parcaAd', { placeholder: 'M8 cıvata, braket, klips…' })), cipler('Malzeme', 'parcaMalzeme', MALZEME, { tek: true }), cipler('Üzerindeki kir', 'kir', KIR),
+      sayi('Ağırlık (g)', 'parcaGram'), yaziGirdi('Ölçü (mm)', 'parcaOlcu', { placeholder: '120 × 80 × 40' }), sayi('İstenen mürekkep, en az (mN/m)', 'sinirMurekkep'), cipler('Biçim', 'parcaDelik', { evet: 'Kör delik ya da dar iç kısım var' }, { tek: true })));
+  }
+
+  function benzerCiz() {
+    const l = benzerler(hepsi, test, surum);
+    if (!l.length) return null;
+    const al = guvenli(async (x) => {
+      const doluMu = (surum.tanklar || []).some((t) => t.kimyasal || t.sicaklik || t.oran);
+      if (doluMu && !await eminMisiniz({ baslik: 'Ayarlar değiştirilsin mi?', metin: `V${surum.no} sürümünün tank, makine ve kurutma ayarlarının yerine ${x.test.model} V${x.surum.no} ayarları gelir. Parça bilgisi ve sonuç değişmez.`, sil: 'Ayarları al', im: 'kopya' })) return;
+      await surumYaz((s2) => ayarAl(s2, x.surum));
+      bildir('Ayarlar alındı');
+    });
+    return bolum('Benzer testler', 'ara', h('div', { class: 'benzerler' }, l.map((x) => h('div', { class: 'benzer' },
+      h('div', {}, h('a', { href: yol(x.test, x.surum) }, `${x.test.firma} ${x.test.model} V${x.surum.no}`), rozet(x.surum.sonuc), h('p', {}, `Ortak: ${x.nedenler.join(', ')}`),
+        h('p', {}, (x.surum.tanklar || []).map((t, i) => `Tank ${i + 1}: ${[t.kimyasal, dolu(t.oran) && `%${String(t.oran).replace('.', ',')}`, dolu(t.sicaklik) && `${t.sicaklik} °C`, dolu(t.sure) && `${t.sure} dk`].filter(Boolean).join(' · ')}`).join('\n'))),
+      yazabilir() && dugme([simge('kopya'), 'Ayarlarını al'], () => al(x))))));
+  }
+
   function tankCiz(t, i) {
     const oran = h('p', { class: 'karisim' });
     const guncel = { ...t };
-    const hesapla = () => { const k = karisim(guncel); oran.replaceChildren(...(k ? ['Kimyasal ', h('b', {}, `${k.kimyasal.toLocaleString('tr-TR')} L`), ' · Su ', h('b', {}, `${k.su.toLocaleString('tr-TR')} L`)] : ['Hacim ve oran yazılınca karışım hesaplanır'])); };
+    const uyari = h('p', { class: 'alan-uyari', role: 'status' });
+    const konveyor = test.makineTipi === 'Konveyör';
+    const hesapla = () => { const k = karisim(guncel); oran.replaceChildren(...(k ? ['Kimyasal ', h('b', {}, `${k.kimyasal.toLocaleString('tr-TR')} L`), ' · Su ', h('b', {}, `${k.su.toLocaleString('tr-TR')} L`)] : ['Hacim ve oran yazılınca karışım hesaplanır'])); uyari.textContent = oranUyari(guncel.oran); uyari.hidden = !uyari.textContent; };
     const yaz = (alan) => (v) => { guncel[alan] = v; hesapla(); surumYaz((x) => tankYaz(x, i, alan, v)); };
     const alan = (yazi, ad) => etiketli(yazi, sayiGirdi(t[ad], yaz(ad), `Tank ${i + 1} ${yazi}`));
     hesapla();
     return h('div', { class: 'tank' }, h('div', { class: 'tank-bas' }, h('span', { class: 'no' }, i + 1), h('h3', {}, `Tank ${i + 1}`), oran),
       h('div', { class: 'alanlar' },
-        h('label', { class: 'alan genis' }, h('span', {}, 'Kimyasal'), h('input', { class: 'girdi', value: t.kimyasal || '', maxLength: 80, autocomplete: 'off', disabled: kilit(), onchange: (e) => yaz('kimyasal')(e.target.value.trim()) })),
-        alan('Sıcaklık (°C)', 'sicaklik'), alan('Hacim (L)', 'hacim'), alan('Oran (%)', 'oran'), alan('Süre (dk)', 'sure'),
-        etiketli('Su tipi', secim(t.su || 'sebeke', { sebeke: 'Şebeke suyu', aritilmis: 'Arıtılmış su' }, yaz('su')))));
+        h('label', { class: 'alan genis' }, h('span', {}, 'Kimyasal'), h('input', { class: 'girdi', value: t.kimyasal || '', maxLength: 80, autocomplete: 'off', list: 'kimyasallar', disabled: kilit(), onchange: (e) => { e.target.value = kimyasalAdi(e.target.value, bilinen); yaz('kimyasal')(e.target.value); } })),
+        alan('Sıcaklık (°C)', 'sicaklik'), alan('Hacim (L)', 'hacim'), alan('Oran (%)', 'oran'), konveyor && alan('Bölge boyu (m)', 'bolge'), alan('Süre (dk)', 'sure'),
+        etiketli('Su tipi', secim(t.su || 'sebeke', { sebeke: 'Şebeke suyu', aritilmis: 'Arıtılmış su' }, yaz('su')))),
+      uyari, konveyor && !dolu(t.sure) && sureHesap(t, surum) && h('p', { class: 'karisim' }, 'Bant hızına göre banyoda ', h('b', {}, `${sureHesap(t, surum).toLocaleString('tr-TR')} dk`), ' kalır.'));
   }
 
   function sonucCiz() {
     const notlar = h('textarea', { class: 'girdi', rows: 3, maxLength: 5000, disabled: kilit(), placeholder: 'Yıkamada ne gözlemlediniz? Müşteri memnun mu?', oninput: (e) => boyla(e.target), onchange: (e) => surumYaz((x) => alanYaz(x, { notlar: e.target.value.trim() })) });
     notlar.value = surum.notlar || '';
     requestAnimationFrame(() => boyla(notlar));
+    const oneri = onerilenSonuc(surum);
+    const rakam = Number(String(surum.murekkep || '').replace(',', '.'));
+    const olcum = h('details', { class: 'olcumler', open: olcumAcik || dolu(surum.kirlilik) || dolu(surum.partikul), ontoggle: (e) => { olcumAcik = e.target.open; } }, h('summary', {}, 'Laboratuvar ölçümleri'), h('div', { class: 'alanlar' }, sayi('Kalan kir (mg)', 'kirlilik'), sayi('En büyük partikül (µm)', 'partikul')));
     return bolum('Sonuç', 'karar',
+      cipler('Gözle kontrol', 'kusur', KUSUR, { yok: 'yok' }),
+      h('div', { class: 'alan', role: 'group', 'aria-label': 'Mürekkep testi' }, h('span', {}, `Mürekkep testinde geçen en yüksek değer (mN/m)${dolu(surum.sinirMurekkep) ? `, istenen en az ${surum.sinirMurekkep}` : ''}`), h('div', { class: 'cipler murekkep' }, MUREKKEP.map((v) => h('button', { type: 'button', class: 'cip', disabled: kilit(), 'data-cip': `murekkep-${v}`, 'aria-pressed': String(rakam === v), onclick: () => surumYaz((x) => alanYaz(x, { murekkep: Number(x.murekkep) === v ? '' : String(v) })) }, v)), sayiGirdi(MUREKKEP.includes(rakam) ? '' : surum.murekkep, (v) => surumYaz((x) => alanYaz(x, { murekkep: v })), 'Başka mürekkep değeri', 'başka'))),
+      oneri && oneri.sonuc !== surum.sonuc && h('div', { class: 'oneri' }, h('p', {}, 'Öneri: ', h('b', {}, SONUC[oneri.sonuc]), ` (${oneri.neden})`), yazabilir() && dugme('Kabul et', () => surumYaz((x) => alanYaz(x, { sonuc: oneri.sonuc })))),
       h('div', { class: 'sonuc-sec', role: 'group', 'aria-label': 'Sonuç' }, Object.entries(SONUC).map(([v, y]) => h('button', { type: 'button', class: v, disabled: kilit(), 'aria-pressed': String(surum.sonuc === v), onclick: () => surumYaz((x) => alanYaz(x, { sonuc: x.sonuc === v ? null : v })) }, y))),
-      h('div', { class: 'alanlar' }, sayi('Mürekkep testi (mN/m)', 'murekkep'), sayi('Kalan kir (mg)', 'kirlilik'), sayi('En büyük partikül (µm)', 'partikul'),
-        test.testTipi === 'Kapasitif' && sayi('Hedef parça', 'hedef'), test.testTipi === 'Kapasitif' && sayi('Yıkanan parça', 'yikanan')),
+      test.testTipi === 'Kapasitif' && h('div', { class: 'alanlar' }, sayi('Hedef parça', 'hedef'), sayi('Yıkanan parça', 'yikanan')),
       test.testTipi === 'Kapasitif' && Number(surum.hedef) > 0 && surum.yikanan && h('p', { class: 'karisim' }, 'Hedefin ', h('b', {}, `%${Math.round((Number(surum.yikanan) / Number(surum.hedef)) * 100)}`), '’i yıkandı'),
-      etiketli('Notlar', notlar));
+      etiketli('Notlar', notlar), olcum);
+  }
+
+  function sonrakiCiz(yeniSurum) {
+    const l = surum.sonuc === 'uygun' ? [] : oneriler(test, surum);
+    if (!l.length) return null;
+    return bolum('Sonraki denemede', 'yildiz', h('ul', { class: 'oneriler' }, l.map((x) => h('li', {}, x))), h('p', { class: 'karisim' }, 'Her denemede tek ayar değiştirin ki neyin işe yaradığı belli olsun.'),
+      yazabilir() && surum.id === sonSurum(test).id && h('div', { class: 'eylem' }, dugme([simge('arti'), `V${surum.no + 1} aç`], yeniSurum)));
+  }
+
+  /** Önceki sürüme göre ne değişti */
+  function farkCiz(l) {
+    const once = l[l.findIndex((x) => x.id === surum.id) - 1];
+    if (!once) return null;
+    const f = degisenler(once, surum);
+    const yazi = f.ayar.slice(0, 4).map((x) => `${x.ad} ${x.once} → ${x.sonra}`).join(' · ') + (f.ayar.length > 4 ? ` · ve ${f.ayar.length - 4} ayar daha` : '');
+    return h('div', { class: `fark ${f.sayi > 1 && !f.parca ? 'cok' : ''}` }, h('p', {}, h('b', {}, `V${once.no} sürümünden farkı: `), f.parca && `parça değişti${yazi && ' · '}`, yazi || (!f.parca && 'ayarlar aynı')),
+      f.sayi > 1 && !f.parca && h('p', {}, `${f.sayi} ayar birden değişmiş; sonuç farkının hangisinden geldiği belli olmaz.`));
   }
 
   function dosyaCiz() {
     const l = dosyalar(test, surum.id);
     const girdi = (ek) => h('input', { type: 'file', hidden: true, onchange: (e) => { ekle([...e.target.files]); e.target.value = ''; }, ...ek });
     const sec = girdi({ multiple: true, accept: KABUL });
-    const cek = girdi({ accept: 'image/*', capture: 'environment' });
+    let asama = '';
+    const cek = h('input', { type: 'file', hidden: true, accept: 'image/*', capture: 'environment', 'data-cek': '', onchange: (e) => { ekle([...e.target.files], asama); e.target.value = ''; } });
+    const cekDugmesi = (yazi, a) => dugme([simge('kamera'), yazi], () => { asama = a; cek.click(); }, 'cek');
+    const SIRA = { '': 'once', once: 'sonra', sonra: '' };
     return bolum('Fotoğraf ve dosyalar', 'kamera',
-      yazabilir() && h('div', { class: 'eylem' }, sec, cek, dugme([simge('kamera'), 'Fotoğraf çek'], () => cek.click(), 'dokunmatik'), dugme([simge('arti'), 'Fotoğraf ya da dosya ekle'], () => sec.click()), h('span', { class: 'ipucu' }, 'Sürükleyip bırakabilir ya da yapıştırabilirsiniz')),
-      l.length > 0 && h('div', { class: 'fotolar' }, l.map((f) => h('a', { class: 'foto', href: yol(test, surum, f), title: f.ad || '' }, kucukCiz(id, f), !f.drive && h('i', { title: 'Drive’a gönderilmeyi bekliyor' }, simge('saat'))))));
+      yazabilir() && h('div', { class: 'eylem' }, sec, cek, cekDugmesi('Yıkamadan önce', 'once'), cekDugmesi('Yıkamadan sonra', 'sonra'), dugme([simge('arti'), 'Fotoğraf ya da dosya ekle'], () => sec.click()), h('span', { class: 'ipucu' }, 'Sürükleyip bırakabilir ya da yapıştırabilirsiniz')),
+      l.length > 0 && h('div', { class: 'fotolar' }, l.map((f) => h('div', { class: 'foto' }, h('a', { href: yol(test, surum, f), title: f.ad || '' }, kucukCiz(id, f), !f.drive && h('i', { title: 'Drive’a gönderilmeyi bekliyor' }, simge('saat'))),
+        f.kucuk && h('button', { type: 'button', class: `asama ${f.asama || ''}`, disabled: kilit(), title: 'Önce / sonra etiketini değiştir', onclick: guvenli(() => depo.projeDegistir(id, (t) => { const k = t.fotograflar.find((x) => x.id === f.id); alanYaz(k, { asama: SIRA[k.asama || ''] }); })) }, { once: 'Önce', sonra: 'Sonra' }[f.asama] || 'Etiket')))));
   }
 
   /* Dosya ekleme */
-  async function ekle(liste) {
+  async function ekle(liste, asama) {
     if (!surum || !yazabilir() || !liste.length) return;
     const sid = surum.id;
     let eklenen = 0;
@@ -241,7 +320,7 @@ export function kayitSayfasi(kok, id) {
         bildir(`Ekleniyor… ${eklenen + 1}/${liste.length}`, { sure: 0 });
         const k = tur.tip.startsWith('image/') ? await kucukResim(d) : null;
         const an = simdi();
-        await depo.fotoEkle(id, { id: kayitKimligi(an), surumId: sid, ad: d.name, ...tur, boyut: d.size, ...(k && { en: k.en, boy: k.boy, kucuk: true }), olusturma: an }, await d.arrayBuffer(), k && k.veri);
+        await depo.fotoEkle(id, { id: kayitKimligi(an), surumId: sid, ad: d.name, ...tur, boyut: d.size, ...(k && { en: k.en, boy: k.boy, kucuk: true, ...(asama && { asama }) }), olusturma: an }, await d.arrayBuffer(), k && k.veri);
         eklenen += 1;
       }
       if (eklenen) bildir(eklenen === 1 ? 'Dosya eklendi' : `${eklenen} dosya eklendi`);
@@ -250,7 +329,8 @@ export function kayitSayfasi(kok, id) {
 
   /* Sayfa */
   async function ciz() {
-    test = await depo.proje(id);
+    [test, hepsi] = await Promise.all([depo.proje(id), testler()]);
+    bilinen = kimyasallar(hepsi);
     if (s.kapandi) return;
     if (!test) {
       kok.replaceChildren(h('p', { class: 'bos' }, ilkEsitleme() ? 'Test alınıyor…' : 'Bu test bulunamadı ya da silinmiş. ', h('a', { href: '#/yikama' }, 'Testlere dön')));
@@ -266,7 +346,8 @@ export function kayitSayfasi(kok, id) {
       kok.replaceChildren(h('p', { class: 'bos' }, 'Bu testin sürümü kalmadı. ', h('a', { href: '#/yikama' }, 'Testlere dön')));
       return;
     }
-    const kabin = test.makineTipi === 'Kabin';
+    const tip = test.makineTipi;
+    const tahmin = makineTahmini(test.model);
     const testiSil = guvenli(async () => {
       if (!await eminMisiniz({ baslik: 'Test silinsin mi?', metin: `${test.firma} ${test.model}, ${l.length} sürümü ve dosyalarıyla silinir.` })) return;
       const isle = (silindi) => depo.projeDegistir(id, (t) => alanYaz(t, { silindi }));
@@ -288,7 +369,7 @@ export function kayitSayfasi(kok, id) {
       bildir(`V${yeni.no} açıldı, ayarlar V${surum.no} sürümünden kopyalandı`);
     });
     const tank = surum.tanklar || [];
-    kok.replaceChildren(
+    kok.replaceChildren(...[
       h('a', { class: 'geri', href: '#/yikama' }, simge('geri'), 'Testler'),
       h('div', { class: 'sayfa-bas' }, h('div', {}, h('h1', {}, test.firma), h('div', { class: 'etiketler' }, h('span', {}, test.model), h('span', {}, test.makineTipi), h('span', {}, test.testTipi))),
         h('div', { class: 'eylem' },
@@ -298,7 +379,9 @@ export function kayitSayfasi(kok, id) {
           dugme([simge('tablo'), 'Excel'], guvenli(() => excel([test], `${test.firma} ${test.model}`))),
           yazabilir() && h('button', { type: 'button', class: 'simge-btn', title: 'Testi sil', 'aria-label': 'Testi sil', onclick: testiSil }, simge('sil')))),
       h('nav', { class: 'surumler', 'aria-label': 'Sürümler' }, l.map((x) => h('a', { href: yol(test, x), 'aria-current': x.id === surum.id ? 'page' : 'false', class: x.sonuc || '' }, h('b', {}, `V${x.no}`), h('span', {}, gun(x.tarih)))),
-        yazabilir() && dugme([simge('arti'), 'Yeni sürüm'], yeniSurum, 'sade')),
+        yazabilir() && dugme([simge('arti'), 'Yeni sürüm'], yeniSurum, 'sade'), l.length > 1 && dugme([simge('tablo'), 'Karşılaştır'], () => karsilastirmaPenceresi(test, surum), 'sade')),
+      farkCiz(l), tahmin === 'Konveyör' && tip !== tahmin && yazabilir() && h('div', { class: 'oneri' }, h('p', {}, `${test.model} konveyörlü bir makine, kayıtta makine tipi “${tip}”.`), dugme('Konveyör yap', guvenli(() => depo.projeDegistir(id, (t) => alanYaz(t, { makineTipi: 'Konveyör' }))))),
+      h('datalist', { id: 'kimyasallar' }, bilinen.map((k) => h('option', { value: k }))),
       h('div', { class: 'surum-bas' },
         etiketli('Test zamanı', h('input', { class: 'girdi', type: 'datetime-local', value: surum.tarih || '', disabled: kilit(), onchange: (e) => { if (e.target.value) surumYaz((x) => alanYaz(x, { tarih: e.target.value })); } })),
         etiketli('Tank sayısı', secim(String(tank.length), Object.fromEntries(Array.from({ length: Math.max(TANK_EN, tank.length) + 1 }, (_, i) => [i, String(i)]).slice(1)), guvenli(async (v) => {
@@ -308,12 +391,15 @@ export function kayitSayfasi(kok, id) {
         }))),
         yazabilir() && l.length > 1 && dugme([simge('sil'), `V${surum.no} sürümünü sil`], surumSil, 'sade tehlike sagda')),
       h('div', { class: 'iki' },
-        h('div', {}, bolum('Tanklar', 'damla', ...tank.map(tankCiz)),
+        h('div', {}, parcaCiz(), benzerCiz(), bolum('Tanklar', 'damla', ...tank.map(tankCiz)),
           bolum('Makine ve kurutma', 'saat', h('div', { class: 'alanlar' },
-            kabin ? sayi('Sepet frekansı (Hz)', 'sepetHz') : sayi('İnvertör frekansı (Hz)', 'tamburHz'), kabin ? sayi('Sepet devri (dev/dk)', 'sepetDevir') : sayi('Tambur devri (dev/dk)', 'tamburDevir'),
+            ...(tip === 'Kabin' ? [sayi('Sepet frekansı (Hz)', 'sepetHz'), sayi('Sepet devri (dev/dk)', 'sepetDevir'), sayi('Püskürtme (bar)', 'basinc')]
+              : tip === 'Konveyör' ? [sayi('Bant frekansı (Hz)', 'tamburHz'), sayi('Bant hızı (m/dk)', 'bantHiz'), dolu(surum.tamburDevir) && sayi('Devir (dev/dk)', 'tamburDevir'), sayi('Yükleme (kg/saat)', 'kgSaat')]
+                : [sayi('İnvertör frekansı (Hz)', 'tamburHz'), sayi('Tambur devri (dev/dk)', 'tamburDevir'), sayi('Vibrasyon (s)', 'vibrasyon'), sayi('Yükleme (kg/saat)', 'kgSaat')]),
             sayi('Kurutma (°C)', 'kurutmaSicaklik'), sayi('Kurutma süresi (dk)', 'kurutmaSure'),
             etiketli('Kurutma tipi', secim(surum.kurutmaTipi || 'normal', { normal: 'Normal', vakum: 'Vakum', hava: 'Hava üflemeli' }, (v) => surumYaz((x) => alanYaz(x, { kurutmaTipi: v }))))))),
-        h('div', {}, sonucCiz(), dosyaCiz())));
+        h('div', {}, sonucCiz(), sonrakiCiz(yeniSurum), dosyaCiz())),
+      h('nav', { class: 'atla', 'aria-label': 'Bölümler' }, [['Parça', 'pano'], ['Tanklar', 'damla'], ['Sonuç', 'karar'], ['Fotoğraf', 'kamera']].map(([y, im]) => h('button', { type: 'button', onclick: () => [...kok.querySelectorAll('.bolum h2')].find((x) => x.textContent.startsWith(y)).closest('.bolum').scrollIntoView({ behavior: 'smooth' }) }, simge(im), y)))].filter(Boolean));
     await altYol();
   }
 

@@ -23,7 +23,7 @@ const pompa = (dil, ek = {}, model = 'ESHE 32-200/30') => { const k = { ...POMPA
 const kapak = (dil, ek = {}) => { const { g } = kapakGirdi({ ...KAPAK, ...ek }); return kapakRaporu({ g, r: kapakHesap(g) }, dil); };
 const isi = (dil, ek = {}) => { const { g } = isiGirdi({ ...ISI, ...ek }); return isiRaporu({ g, r: isiHesap(g) }, dil); };
 /** Örnek kaydın kendi yazıları (firma, kimyasal) çevrilmez: burada Türkçe harfsizdir */
-const yikama = (dil, { sira = 0, bos, ...ek } = {}) => { const t = structuredClone(ornekKayitlar()[sira]); t.firma = 'Firma'; for (const s of t.surumler) for (const k of s.tanklar) k.kimyasal = 'Deterjan'; const s = t.surumler.at(-1); if (bos) { for (const a of Object.keys(s)) if (!['id', 'no', 'tarih', 'tanklar'].includes(a)) delete s[a]; s.tanklar = [{}]; } return yikamaRaporu({ test: t, surum: s, ...ek }, dil); };
+const yikama = (dil, { sira = 0, bos, ...ek } = {}) => { const t = structuredClone(ornekKayitlar()[sira]); t.firma = 'Firma'; for (const s of t.surumler) s.parcaAd = 'M8'; for (const s of t.surumler) for (const k of s.tanklar) k.kimyasal = 'Deterjan'; const s = t.surumler.at(-1); if (bos) { for (const a of Object.keys(s)) if (!['id', 'no', 'tarih', 'tanklar'].includes(a)) delete s[a]; s.tanklar = [{}]; } return yikamaRaporu({ test: t, surum: s, ...ek }, dil); };
 const YAPAN = { isi, yikama, pompa, hava: (dil, ek = {}) => havaRaporu({ ...HAVA, ...ek }, dil), kapak };
 const yazilar = (v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(yazilar) : v && typeof v === 'object' ? Object.values(v).flatMap(yazilar) : []);
 
@@ -58,8 +58,8 @@ test('yıkama raporu: testin iç notu kendiliğinden girmez, fotoğraf bütün d
   const [t] = ornekKayitlar();
   const s = t.surumler.at(-1);
   assert.ok(s.notlar && !yazilar(yikamaRaporu({ test: t, surum: s, hepsi: true }, 'tr')).some((m) => m.includes(s.notlar)));
-  const foto = { veri: new Uint8Array([255, 216, 255, 217]), en: 1400, boy: 1050 };
-  const dik = { ...foto, en: 1050, boy: 1400 };
+  const foto = { veri: new Uint8Array([255, 216, 255, 217]), en: 1400, boy: 1050, asama: 'sonra' };
+  const dik = { ...foto, en: 1050, boy: 1400, asama: 'once' };
   const b = await raporYaz(['tr', 'en', 'de'].map((dil) => ({ ...yikamaRaporu({ test: t, surum: s, fotolar: [foto, dik, dik] }, dil), dil, proje: 'x'.repeat(160) })), kaynak);
   assert.equal(Buffer.from(b).toString('latin1').match(/\/Subtype\/Image/g).length, 2);
 });

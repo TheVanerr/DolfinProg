@@ -1,14 +1,16 @@
 /* Yıkama testinin kaydı. Tarayıcıya bağlı değildir.
-   Test  = { id, uygulama: 'yikama', firma, model, makineTipi ('Kabin' | 'Tambur'), testTipi ('Yıkama Kalitesi' | 'Kapasitif'), olusturma, silindi, surumler: [], fotograflar: [] }
-   Sürüm = { id, no, tarih ("2026-03-06T10:21"), tanklar: [{ kimyasal, sicaklik, hacim, oran, su, sure }], kurutmaSicaklik, kurutmaSure, kurutmaTipi,
-             tamburHz, tamburDevir (tambur), sepetHz, sepetDevir (kabin), hedef, yikanan (kapasitif), sonuc, murekkep, kirlilik, partikul, notlar, olusturma, silindi }
-   Dosya = { id, surumId, ad, uzanti, tip, boyut, en, boy, kucuk, olusturma, silindi, drive, sha256 } */
+   Test  = { id, uygulama: 'yikama', firma, model, makineTipi ('Kabin' | 'Tambur' | 'Konveyör'), testTipi ('Yıkama Kalitesi' | 'Kapasitif'), olusturma, silindi, surumler: [], fotograflar: [] }
+   Sürüm = { id, no, tarih ("2026-03-06T10:21"), tanklar: [{ kimyasal, sicaklik, hacim, oran, su, sure, bolge (konveyörde bölge boyu, m) }], kurutmaSicaklik, kurutmaSure, kurutmaTipi,
+             tamburHz (tambur, bant), tamburDevir, vibrasyon (s), kgSaat (tambur), bantHiz (konveyör, m/dk), sepetHz, sepetDevir, basinc (kabin),
+             parcaAd, parcaMalzeme, parcaGram, parcaOlcu, parcaDelik ('evet'), kir, sinirMurekkep, kusur (göz kontrolü); kir ve kusur virgüllü: js/yikamabilgi.js, hedef, yikanan (kapasitif), sonuc, murekkep, kirlilik, partikul, notlar, olusturma, silindi }
+   Dosya = { id, surumId, ad, uzanti, tip, boyut, en, boy, kucuk, asama ('once' | 'sonra'), olusturma, silindi, drive, sha256 } */
 
 import { alanYaz, dosyaKimligi, kayitKimligi, sade, simdi } from './cekirdek.js';
 import { surumler_ as surumler } from './tablo.js';
+import { adlari, KIR, KUSUR, MALZEME } from './yikamabilgi.js';
 
 export { surumler };
-export const MAKINE = ['Kabin', 'Tambur'];
+export const MAKINE = ['Kabin', 'Tambur', 'Konveyör'];
 export const TEST_TIPI = ['Yıkama Kalitesi', 'Kapasitif'];
 export const TANK_EN = 6;
 export const bosTank = () => ({ kimyasal: '', sicaklik: '', hacim: '', oran: '', su: 'sebeke', sure: '' });
@@ -29,7 +31,8 @@ export function yeniTest({ firma, model, makineTipi, testTipi, tankSayisi }) {
 }
 
 /** Ayarlar kopyalanır; sonuçlar ve notlar her sürümün kendisine aittir */
-const AYARLAR = ['tanklar', 'kurutmaSicaklik', 'kurutmaSure', 'kurutmaTipi', 'tamburHz', 'tamburDevir', 'sepetHz', 'sepetDevir', 'hedef'];
+const AYARLAR = ['tanklar', 'kurutmaSicaklik', 'kurutmaSure', 'kurutmaTipi', 'tamburHz', 'tamburDevir', 'sepetHz', 'sepetDevir', 'vibrasyon', 'kgSaat', 'bantHiz', 'basinc', 'hedef',
+  'parcaAd', 'parcaMalzeme', 'parcaGram', 'parcaOlcu', 'parcaDelik', 'kir', 'sinirMurekkep'];
 const ayarlari = (s) => structuredClone(Object.fromEntries(AYARLAR.filter((a) => s[a] !== undefined && s[a] !== null).map((a) => [a, s[a]])));
 
 /** @returns eklenen sürüm */
@@ -65,6 +68,6 @@ export const sonTarih = (test) => surumler(test).reduce((son, s) => (String(s.ta
 
 /** Aramadaki her kelime testin bilgisinde, kimyasalında ya da notunda geçmeli */
 export function uyar(test, sorgu) {
-  const metin = sade([test.firma, test.model, test.makineTipi, test.testTipi, ...surumler(test).flatMap((s) => [s.notlar, ...(s.tanklar || []).map((t) => t.kimyasal)])].join(' '));
+  const metin = sade([test.firma, test.model, test.makineTipi, test.testTipi, ...surumler(test).flatMap((s) => [s.notlar, s.parcaAd, ...adlari(s.parcaMalzeme, MALZEME), ...adlari(s.kir, KIR), ...adlari(s.kusur, KUSUR), ...(s.tanklar || []).map((t) => t.kimyasal)])].join(' '));
   return sade(sorgu).split(/\s+/).every((k) => metin.includes(k));
 }
