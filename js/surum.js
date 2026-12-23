@@ -1,2 +1,2 @@
 /* Yayındaki sürüm. araclar/yayinla.js yazar, elle değiştirilmez */
-export const SURUM = '2026-12-23 10:45:57';
+export const SURUM = '2026-12-23 11:12:33';

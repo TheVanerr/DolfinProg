@@ -1,0 +1,60 @@
+/* Hesap uygulamaları: sonuç kutuları, şema, eğri grafiği */
+.iki.hesap { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+.kart-deger { color: var(--text); font-size: 19px; }
+.ipucu-yazi { color: var(--muted); font-size: 14px; }
+.dipnot { max-width: 76ch; margin-top: 22px; }
+.gizli { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ana-deger { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.ana-deger > span:first-child { width: 100%; color: var(--text-2); font-weight: 600; }
+.ana-deger strong { font-size: 54px; line-height: 1.1; letter-spacing: -0.03em; color: var(--dolfin-deep); }
+.ana-deger strong small { font-size: 24px; letter-spacing: 0; }
+.degerler { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.degerler span, .degerler small { display: block; color: var(--muted); font-size: 13.5px; }
+.degerler b { font-size: 19px; }
+.uyari-kutu { display: grid; gap: 8px; }
+.not-satir { display: flex; gap: 10px; padding: 12px 15px; border-radius: 14px; background: #fff3d6; color: #5a3e00; }
+.not-satir.hata { background: #ffe3e3; color: #8f0000; font-weight: 600; }
+.not-satir svg { margin-top: 2px; }
+.sema { width: 100%; height: auto; }
+.sema text { fill: var(--muted); font-size: 13px; }
+.sema .s-deger { fill: var(--text); font-size: 16px; font-weight: 700; }
+.s-su { fill: #cfe3fa; }
+.s-govde { fill: none; stroke: #8b929e; stroke-width: 3; }
+.s-boru { fill: none; stroke: #b9bfc9; stroke-width: 10; stroke-linejoin: round; }
+.s-ok { fill: none; stroke: #fff; stroke-width: 2.6; }
+.s-pompa { fill: var(--dolfin-deep); }
+.s-kanat { fill: #fff; }
+.s-nozzle { fill: #3f4550; }
+.s-jet { fill: #a9cdf5; }
+.grafik { display: block; max-width: 100%; touch-action: pan-y; }
+.grafik text { fill: var(--muted); font-size: 12.5px; }
+.grafik .g-ad { fill: var(--text-2); font-weight: 600; }
+.g-cizgi { stroke: var(--line); }
+.g-seri { fill: none; stroke-width: 2.4; stroke-linejoin: round; }
+.g-seri.pompa { stroke: #d00000; }
+.g-seri.hat { stroke: #2a78d6; stroke-dasharray: 7 4; }
+.g-imlec { stroke: var(--muted); }
+.g-nokta { fill: var(--text); stroke: #fff; stroke-width: 2.5; }
+.g-lejant { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 8px; color: var(--text-2); font-size: 14px; }
+.g-lejant span { display: inline-flex; align-items: center; gap: 8px; }
+.g-lejant span::before { content: ''; width: 22px; border-top: 3px solid #d00000; }
+.g-lejant .hat::before { border-top: 3px dashed #2a78d6; }
+.g-lejant .nokta::before { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--text); }
+.g-ipucu { min-height: 1.5em; color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.kayip, .secenekler { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+:is(.kayip, .secenekler) :is(th, td) { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 500; white-space: nowrap; }
+:is(.kayip, .secenekler) th:first-child { padding-left: 0; text-align: left; white-space: normal; }
+:is(.kayip, .secenekler) thead th { color: var(--muted); font-size: 13.5px; }
+.cubuk-hucre { width: 34%; }
+.cubuk-hucre i { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: #aab1bd; }
+.cubuk-hucre i.ana { background: var(--dolfin-deep); }
+.kayip .toplam :is(th, td) { border-bottom: 0; font-weight: 700; }
+.tablo-kay { overflow-x: auto; }
+.secenekler tbody th { font-weight: 600; }
+.secenekler th span { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+.secenekler .secili { background: var(--dolfin-acik); }
+.secenekler .btn { min-height: 34px; padding: 4px 10px; color: var(--dolfin-deep); }
+@media (max-width: 1080px) { .iki.hesap { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .ana-deger strong { font-size: 46px; } .sema text { font-size: 16px; } .sema .s-deger { font-size: 19px; } }
+.canli { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: baseline; gap: 12px; width: fit-content; max-width: 100%; margin: 20px auto 0; padding: 10px 20px; border-radius: 16px; background: #1f2229; color: #d9dce3; box-shadow: var(--golge-2); font-variant-numeric: tabular-nums; }
+.canli b { color: #fff; font-size: 20px; }
