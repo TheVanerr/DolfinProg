@@ -1,0 +1,97 @@
+/* Ekranların ortak bağlamı: oturum, kapı, depo, bildirim */
+
+import { KAPI } from './ayar.js';
+import { h } from './arac.js';
+import { hataYaz } from './gunluk.js';
+import { kapiKur } from './kapi.js';
+import { AD, ADRES, TEST } from './ortam.js';
+import { tarayiciYerel } from './yerel.js';
+import { depoKur } from './depo.js';
+import { klasorAdi } from './uygulamalar.js';
+
+const OTURUM = `${AD}_oturum`;
+const ILETI = `${AD}_ileti`;
+/** Test modunda kapı yoktur: yazılanlar yalnız bu cihazdaki ayrı veritabanında kalır */
+export const kapili = !TEST && !!KAPI;
+
+/** { anahtar, ben: { e: adres, a: ad, y: yetki }, kisiler: [{ e, a }], githubBitis, drive, surum: kapının sürümü } */
+export const oturum = (() => { try { return JSON.parse(localStorage.getItem(OTURUM)) || {}; } catch { return {}; } })();
+let bosaltma = null;
+export function oturumYaz(yama) {
+  Object.assign(oturum, yama);
+  if (!bosaltma) localStorage.setItem(OTURUM, JSON.stringify(oturum)); // çıkarken yoldan gelen yanıt oturumu geri yazmasın
+}
+export const yazabilir = () => !oturum.ben || oturum.ben.y !== 'okur';
+export const yonetici = () => !!oturum.ben && oturum.ben.y === 'yonetici';
+export const kisiAdi = (adres) => ((oturum.kisiler || []).find((k) => k.e === adres) || {}).a || String(adres || '').split('@')[0];
+
+export const benimAdim = () => (oturum.ben ? kisiAdi(oturum.ben.e) || oturum.ben.a : '');
+
+const iste = kapili ? kapiKur({ adres: KAPI, anahtar: () => oturum.anahtar, yenile: (anahtar) => oturumYaz({ anahtar }) }) : null;
+export const cagir = iste && (async (...a) => {
+  try {
+    return await iste(...a);
+  } catch (e) {
+    if (e.kod === 'KALDIRILDI') cihaziBosalt('Bu cihazın erişimi kaldırıldı, içindeki kayıtlar silindi.');
+    if (e.kod === 'OTURUM') oturumYaz({ anahtar: '' });
+    throw e;
+  } finally {
+    await bosaltma; // cihaz boşaltılıyorsa bekleyen iş sürmesin
+  }
+});
+
+const yerel = tarayiciYerel(AD);
+export const depo = depoKur({
+  yerel, cagir, yazabilir, klasorAdi,
+  girisVar: () => !!oturum.anahtar,
+  tanit: (y) => {
+    const yetki = oturum.ben && oturum.ben.y;
+    oturumYaz({ ben: y.ben, kisiler: y.kisiler, githubBitis: y.githubBitis, drive: y.drive || '', surum: y.surum, aktarim: y.aktarim });
+    if (yetki && yetki !== y.ben.y) location.reload(); // düğmeler yeni yetkiye göre çizilsin
+  },
+  tanitGerek: () => !!oturum.drive, // sorun giderilince uyarı kendiliğinden kalksın
+  kilit: navigator.locks ? (fn) => navigator.locks.request(`${AD}-esitle`, fn) : undefined
+});
+
+/** İlk eşitleme bitene kadar boş ekran "proje yok" demez */
+export const ilkEsitleme = () => { const s = depo.durum(); return !s.son && (s.durum === 'bosta' || s.durum === 'esitleniyor'); };
+
+/** Çıkışta ve erişim kaldırılınca: bu cihazda hiçbir kayıt kalmaz. Yarıda kesilirse oturum durur, sonraki açılışta yeniden denenir */
+export function cihaziBosalt(ileti = '') {
+  bosaltma ||= (async () => {
+    await yerel.bosalt();
+    for (const ad of Object.keys(localStorage)) if (ad.startsWith(`${AD}_`)) localStorage.removeItem(ad);
+    if (ileti) localStorage.setItem(ILETI, ileti);
+    location.replace(ADRES);
+    await new Promise(() => {}); // sayfa yeniden açılana kadar
+  })();
+  return bosaltma;
+}
+export function acilisIletisi() {
+  const ileti = localStorage.getItem(ILETI) || '';
+  localStorage.removeItem(ILETI);
+  return ileti;
+}
+// Başka sekmede çıkış yapıldı
+addEventListener('storage', (e) => { if (e.key === OTURUM && !e.newValue) location.replace(ADRES); });
+
+/* ── Bildirim ── */
+
+let saat = null;
+export function bildir(metin, { hata = false, dugme, tikla, sure = hata ? 9000 : 5000 } = {}) {
+  const b = document.getElementById('bildirim');
+  b.className = `bildirim${hata ? ' hata' : ''}`;
+  b.replaceChildren(h('span', {}, metin));
+  if (dugme) b.append(h('button', { type: 'button', class: 'btn', onclick: () => { b.hidden = true; tikla(); } }, dugme));
+  b.hidden = false;
+  clearTimeout(saat);
+  if (sure) saat = setTimeout(() => { b.hidden = true; }, sure);
+}
+/** Olay işleyicisindeki hata sessiz kalmasın */
+export const guvenli = (fn) => async (...a) => {
+  try { await fn(...a); } catch (e) {
+    console.error(e);
+    hataYaz(e);
+    bildir(e && e.name === 'QuotaExceededError' ? 'Bu cihazda yer kalmadı, kaydedilemedi.' : (e && e.message) || 'Beklenmeyen hata', { hata: true });
+  }
+};

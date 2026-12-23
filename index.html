@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>DolfinProg</title>
+  <meta name="theme-color" content="#d00000">
+  <meta name="apple-mobile-web-app-title" content="DolfinProg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/simge.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/simge-180.png">
+  <link rel="stylesheet" href="css/temel.css">
+  <link rel="stylesheet" href="css/stil.css">
+</head>
+<body>
+  <aside class="cubuk">
+    <img src="assets/dolfin.png" alt="Dolfin" width="604" height="210">
+    <div class="cubuk-ad">DolfinProg</div>
+    <nav id="uygulamalar" aria-label="Uygulamalar"></nav>
+    <a id="test-ac" href="./?test"></a>
+    <button type="button" class="durum" id="durum"></button>
+  </aside>
+  <div id="perde" class="perde"></div>
+  <div class="govde">
+    <header class="ust"><button type="button" id="menu" class="simge-btn" aria-label="Uygulamalar menüsü"></button><img src="assets/dolfin.png" alt="Dolfin" width="604" height="210"></header>
+    <button type="button" id="yeni-surum" class="yeni-surum" hidden>Yeni sürüm hazır. <u>Yenile</u></button>
+    <div id="test-cubuk" class="test-cubuk" hidden></div>
+    <div id="serit" class="serit" hidden></div>
+    <main id="sayfa"></main>
+  </div>
+  <div id="pencereler"></div>
+  <div id="bakici" class="bakici" hidden></div>
+  <div id="bildirim" class="bildirim" role="status" hidden></div>
+  <noscript>Bu uygulama için JavaScript gerekli.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
