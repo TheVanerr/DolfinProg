@@ -1,7 +1,8 @@
 /* Hesap raporunun PDF düzeni. Bölüm türleri:
-   { tur: 'ozet', degerler: [{ ad, deger, birim }], alt } · { tur: 'bilgi', baslik, satirlar: [[ad, değer]] } (iki sütun) ·
+   { tur: 'ozet', degerler: [{ ad, deger, birim }], alt, renk: [yazı, zemin] } · { tur: 'bilgi', baslik, satirlar: [[ad, değer]] } (iki sütun) ·
    { tur: 'tablo', baslik, basliklar: [yazı], satirlar: [[yazı]], kalin: satır no } · { tur: 'grafik', baslik, seriler: [{ ad, renk, kesik, noktalar }], nokta: { x, y, ad }, xAd, yAd, enX, enY } ·
-   { tur: 'uyari', baslik, liste: [{ ne: 'hata' | 'uyari' | 'bilgi', yazi }] } · { tur: 'not', baslik, satirlar: [yazı] } */
+   { tur: 'uyari', baslik, liste: [{ ne: 'hata' | 'uyari' | 'bilgi', yazi }] } · { tur: 'not', baslik, satirlar: [yazı], koyu } ·
+   { tur: 'foto', baslik, resimler: [{ veri: JPEG, en, boy }] } (sırada iki tane; aynı nesne her dilde bir kez gömülür) */
 
 import { adimlar } from './cizim.js';
 import { DILLER, sayici, secici } from './dil.js';
@@ -12,10 +13,12 @@ const GRI = '#5f6672';
 const CIZGI = '#dcdfe5';
 const SOL = 42;
 
-/** @param sayfalar [{ dil, baslik, proje, not, bolumler }] her dil yeni sayfadan başlar · kaynak { normal, kalin: TTF baytları, logo } */
+/** @param sayfalar [{ dil, baslik, proje, not, bolumler, tarih (yazı), altlik }] her dil yeni sayfadan başlar · kaynak { normal, kalin: TTF baytları, logo } */
 export async function raporYaz(sayfalar, { normal, kalin, logo }, tarih = new Date()) {
   const ilk = sayfalar[0];
-  const p = pdfYap({ tipler: { normal: yaziTipi(normal), kalin: yaziTipi(kalin) }, resimler: logo ? { Logo: logo } : {}, baslik: [ilk.baslik, ilk.proje].filter(Boolean).join(' - '), dil: ilk.dil });
+  const fotoAd = new Map(); // resim → PDF'teki adı
+  for (const s of sayfalar) for (const b of s.bolumler) for (const x of b.resimler || []) if (!fotoAd.has(x)) fotoAd.set(x, `Foto${fotoAd.size + 1}`);
+  const p = pdfYap({ tipler: { normal: yaziTipi(normal), kalin: yaziTipi(kalin) }, resimler: { ...(logo && { Logo: logo }), ...Object.fromEntries([...fotoAd].map(([x, ad]) => [ad, x])) }, baslik: [ilk.baslik, ilk.proje].filter(Boolean).join(' - '), dil: ilk.dil });
   const SAG = p.EN - SOL;
   const EN = SAG - SOL;
   const ALT = p.BOY - 54;
@@ -34,20 +37,20 @@ export async function raporYaz(sayfalar, { normal, kalin, logo }, tarih = new Da
   const sayi = (v) => sayici(r.dil)(v, 2, true);
 
   const ciz = {
-    ozet({ degerler, alt }) {
+    ozet({ degerler, alt, renk: [ana, zemin] = [KIRMIZI, '#fff1f1'] }) {
       const en = EN / degerler.length;
       const adlar = degerler.map((d) => p.bol(d.ad, en - 26, 9.5));
       const n = Math.max(...adlar.map((a) => a.length));
       const altlar = alt ? p.bol(alt, EN - 28, 9.5) : [];
       const boy = 14 + n * 12 + 36 + altlar.length * 13;
       yer(boy + 6);
-      p.kutu(SOL, y, EN, boy, '#fff1f1');
-      p.kutu(SOL, y, 4, boy, KIRMIZI);
+      p.kutu(SOL, y, EN, boy, zemin);
+      p.kutu(SOL, y, 4, boy, ana);
       degerler.forEach((d, i) => {
         const x = SOL + 16 + i * en;
         adlar[i].forEach((a, k) => p.metin(x, y + 17 + k * 12, a, { boy: 9.5, renk: GRI }));
-        const g = p.metin(x, y + 17 + n * 12 + 17, d.deger, { boy: i ? 20 : 26, kalin: true, renk: KIRMIZI });
-        p.metin(x + g + 4, y + 17 + n * 12 + 17, d.birim, { boy: 11, kalin: true, renk: KIRMIZI });
+        const g = p.metin(x, y + 17 + n * 12 + 17, d.deger, { boy: i ? 20 : 26, kalin: true, renk: ana });
+        p.metin(x + g + 4, y + 17 + n * 12 + 17, d.birim, { boy: 11, kalin: true, renk: ana });
       });
       altlar.forEach((a, k) => p.metin(SOL + 16, y + 14 + n * 12 + 36 + k * 13, a, { boy: 9.5 }));
       y += boy + 4;
@@ -73,7 +76,7 @@ export async function raporYaz(sayfalar, { normal, kalin, logo }, tarih = new Da
     },
     tablo({ baslik, basliklar, satirlar, kalin }) {
       altBaslik(baslik, Math.min(500, satirlar.length * 16 + 34)); // sığıyorsa bölünmez
-      const dar = Math.min(96, (EN * 0.6) / (basliklar.length - 1));
+      const dar = Math.min(96, (EN * 0.7) / (basliklar.length - 1));
       const X = (i) => SAG - (basliklar.length - 1 - i) * dar;
       const bas = basliklar.map((b, i) => p.bol(b, i ? dar - 8 : EN - dar * (basliklar.length - 1) - 8, 8.5));
       const n = Math.max(...bas.map((b) => b.length));
@@ -81,9 +84,11 @@ export async function raporYaz(sayfalar, { normal, kalin, logo }, tarih = new Da
       y += n * 10 + 5;
       p.yol([[SOL, y], [SAG, y]], { renk: '#8b929e', kalinlik: 0.7 });
       satirlar.forEach((s, j) => {
-        yer(16);
-        s.forEach((m, i) => p.metin(i ? X(i) : SOL, y + 11.5, m, { boy: 9, kalin: j === kalin, hiza: i ? 'sag' : 'sol' }));
-        y += 16;
+        const hucre = s.map((m, i) => p.bol(m, i ? dar - 6 : EN - dar * (s.length - 1) - 8, 9, j === kalin));
+        const boy = Math.max(...hucre.map((h) => h.length)) * 11 + 5;
+        yer(boy);
+        hucre.forEach((h, i) => h.forEach((m, k) => p.metin(i ? X(i) : SOL, y + 11.5 + k * 11, m, { boy: 9, kalin: j === kalin, hiza: i ? 'sag' : 'sol' })));
+        y += boy;
         p.yol([[SOL, y], [SAG, y]], { renk: CIZGI, kalinlik: 0.5 });
       });
     },
@@ -132,10 +137,23 @@ export async function raporYaz(sayfalar, { normal, kalin, logo }, tarih = new Da
         y += boy + 4;
       }
     },
-    not({ baslik, satirlar }) {
+    foto({ baslik, resimler }) {
+      const ara = 14;
+      const en = (EN - ara) / 2;
+      const olcu = resimler.map((x) => { const o = Math.min(en / x.en, 215 / x.boy); return [x.en * o, x.boy * o]; });
+      altBaslik(baslik, Math.max(...olcu.slice(0, 2).map(([, b]) => b)) + 8);
+      y += 4;
+      for (let i = 0; i < resimler.length; i += 2) {
+        const boy = Math.max(...olcu.slice(i, i + 2).map(([, b]) => b));
+        yer(boy + 12);
+        resimler.slice(i, i + 2).forEach((x, k) => p.resim(fotoAd.get(x), SOL + k * (en + ara), y, ...olcu[i + k]));
+        y += boy + 12;
+      }
+    },
+    not({ baslik, satirlar, koyu }) {
       altBaslik(baslik, 24);
       y += 3;
-      for (const s of satirlar) for (const m of p.bol(s, EN, 8.5)) { yer(12); y += 11.5; p.metin(SOL, y - 2, m, { boy: 8.5, renk: GRI }); }
+      for (const s of satirlar) for (const m of p.bol(s, EN, koyu ? 9 : 8.5)) { yer(12); y += 11.5; p.metin(SOL, y - 2, m, { boy: koyu ? 9 : 8.5, renk: koyu ? '#1a1c21' : GRI }); }
     }
   };
 
@@ -144,7 +162,7 @@ export async function raporYaz(sayfalar, { normal, kalin, logo }, tarih = new Da
     yeniSayfa();
     p.metin(SOL, y, r.baslik, { boy: 20, kalin: true });
     y += 18;
-    p.metin(SOL, y, [r.proje, tarih.toLocaleDateString(DILLER[r.dil][1], { day: '2-digit', month: '2-digit', year: 'numeric' })].filter(Boolean).join('  ·  '), { boy: 10, renk: GRI });
+    p.bol([r.proje, r.tarih || tarih.toLocaleDateString(DILLER[r.dil][1], { day: '2-digit', month: '2-digit', year: 'numeric' })].filter(Boolean).join('  ·  '), EN - 110, 10).forEach((m, i) => { if (i) y += 13; p.metin(SOL, y, m, { boy: 10, renk: GRI }); });
     y += 16;
     for (const b of r.bolumler) ciz[b.tur](b);
     if (r.not) ciz.not({ baslik: c('Not', 'Remarks', 'Bemerkung'), satirlar: r.not.split('\n') });
@@ -152,7 +170,7 @@ export async function raporYaz(sayfalar, { normal, kalin, logo }, tarih = new Da
   ait.forEach((s, i) => {
     const l = ait.map((x, k) => [x, k]).filter(([x]) => x === s);
     p.sayfaSec(i);
-    p.metin(SOL, p.BOY - 28, secici(s.dil)('Kuramsal hesaptır; gerçek makinede ölçümle doğrulayın.', 'Theoretical calculation; verify by measurement on the real machine.', 'Theoretische Berechnung; an der realen Maschine durch Messung prüfen.'), { boy: 8, renk: GRI });
+    p.metin(SOL, p.BOY - 28, s.altlik || secici(s.dil)('Kuramsal hesaptır; gerçek makinede ölçümle doğrulayın.', 'Theoretical calculation; verify by measurement on the real machine.', 'Theoretische Berechnung; an der realen Maschine durch Messung prüfen.'), { boy: 8, renk: GRI });
     p.metin(SAG, p.BOY - 28, `${l.findIndex(([, k]) => k === i) + 1} / ${l.length}`, { boy: 8, renk: GRI, hiza: 'sag' });
   });
   return p.bitir();

@@ -42,16 +42,18 @@ let kaynak = null;
 const kaynaklar = () => { kaynak ||= Promise.all([bayt('assets/rapor-normal.ttf'), bayt('assets/rapor-kalin.ttf'), logoOku()]).then(([normal, kalin, logo]) => ({ normal, kalin, logo })).catch((e) => { kaynak = null; throw e; }); return kaynak; };
 
 const kimlik = { proje: '', not: '' }; // aynı oturumda ikinci rapor için yeniden yazılmasın
-/** @param yap (dil) → { baslik, bolumler } */
-function raporPenceresi(yap) {
+/** @param yap (dil, veri) → { baslik, bolumler } · hesapsa ad ve not sorulur; değilse proje yazısı ve ek alanlar verilir, hazirla(form) → veri */
+export function raporPenceresi(yap, { proje, ek, hazirla } = {}) {
+  const hesap = proje === undefined;
   const uret = (diller) => guvenli(async () => {
     const f = new FormData(d.querySelector('form'));
-    kimlik.proje = f.get('proje').trim();
-    kimlik.not = f.get('not').trim();
+    if (hesap) { kimlik.proje = f.get('proje').trim(); kimlik.not = f.get('not').trim(); }
+    const ust = hesap ? kimlik : { proje };
+    const veri = hazirla && await hazirla(f);
     const [{ raporYaz }, k] = await Promise.all([import('./rapor.js'), kaynaklar()]);
-    const l = diller.map((dil) => ({ ...yap(dil), dil, ...kimlik }));
+    const l = diller.map((dil) => ({ ...yap(dil, veri), dil, ...ust }));
     const adres = URL.createObjectURL(new Blob([await raporYaz(l, k)], { type: 'application/pdf' }));
-    const a = h('a', { href: adres, download: `${[l[0].baslik, kimlik.proje, diller.join('-').toUpperCase()].filter(Boolean).join(' - ')}.pdf`.replace(/[\\/:*?"<>|]+/g, ' ') });
+    const a = h('a', { href: adres, download: `${[l[0].baslik, ust.proje, diller.join('-').toUpperCase()].filter(Boolean).join(' - ')}.pdf`.replace(/[\\/:*?"<>|]+/g, ' ') });
     document.body.append(a);
     a.click();
     a.remove();
@@ -62,8 +64,8 @@ function raporPenceresi(yap) {
   const not = h('textarea', { class: 'girdi', name: 'not', rows: 2, maxLength: 2000 });
   not.value = kimlik.not;
   const d = pencere(h('form', { class: 'pencere', onsubmit: (e) => e.preventDefault() }, h('h2', {}, 'PDF rapor'),
-    h('label', { class: 'alan' }, h('span', {}, 'Raporda yazacak ad (isteğe bağlı)'), h('input', { class: 'girdi', name: 'proje', maxLength: 80, autocomplete: 'off', placeholder: 'Firma, makine, proje', value: kimlik.proje })),
-    h('label', { class: 'alan' }, h('span', {}, 'Not (isteğe bağlı)'), not),
+    ek, hesap && h('label', { class: 'alan' }, h('span', {}, 'Raporda yazacak ad (isteğe bağlı)'), h('input', { class: 'girdi', name: 'proje', maxLength: 80, autocomplete: 'off', placeholder: 'Firma, makine, proje', value: kimlik.proje })),
+    hesap && h('label', { class: 'alan' }, h('span', {}, 'Not (isteğe bağlı)'), not),
     h('p', { class: 'karisim' }, 'Dili seçince dosya iner:'),
     h('div', { class: 'rapor-diller' }, Object.entries(DILLER).map(([k, [ad]]) => dugme([simge('indir'), ad], uret([k]), 'ana')), dugme([simge('indir'), 'Üç dil tek dosyada'], uret(Object.keys(DILLER)))),
     h('div', { class: 'pencere-alt' }, dugme('Kapat', () => d.close()))));

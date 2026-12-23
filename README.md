@@ -1,7 +1,7 @@
 # DolfinProg
 
 Günlük işleri kolaylaştıran küçük uygulamaların tek adresi (PWA): **https://thevanerr.github.io/DolfinProg/**
-Uygulamalar soldaki çubuktadır. **Yıkama Testi** kayıt tutar; **Pompa Hesabı**, **Hava Bıçağı** ve **Kapak Pnömatik** kayıtsız hesap sayfalarıdır.
+Uygulamalar soldaki çubuktadır. **Yıkama Testi** kayıt tutar; **Pompa Hesabı**, **Hava Bıçağı**, **Kapak Pnömatik** ve **Isıtma ve Enerji** kayıtsız hesap sayfalarıdır.
 
 ## Yıkama Testi
 
@@ -10,6 +10,7 @@ Uygulamalar soldaki çubuktadır. **Yıkama Testi** kayıt tutar; **Pompa Hesab�
 - Yazdığınız kutudan çıkınca kaydedilir, ayrıca Kaydet'e basılmaz.
 - **Sonuç:** uygun / kısmen / uygun değil, mürekkep testi, kalan kir, en büyük partikül, notlar.
 - **Fotoğraf, PDF, video:** düğmeyle, sürükleyerek ya da yapıştırarak; dosya başına en çok 100 MB.
+- **PDF rapor:** açık sürümün müşteri raporu, Türkçe, İngilizce, Almanca. Fotoğraflar ve öteki sürümler seçilir. Testin notu kendiliğinden girmez; rapora yazılan not çevrilmez.
 - **Excel:** bütün testler ya da tek test.
 
 ## Hesap sayfaları
@@ -33,6 +34,10 @@ Blower, boru ve ağız ölçüsünden ağızdaki ve parçadaki hava hızı; ya d
 ### Kapak Pnömatik
 
 KBN kapağının ağırlığı, silindirleri, süreleri ve hortumundan regülatör basıncı (bar) ile kompresör debisi (m³/dk; hava tanksız ve tanklı). Formüller ve kabuller: `js/kapakhesap.js` başında.
+
+### Isıtma ve Enerji
+
+Tank, yalıtım, kabin, parça ve çalışma süresinden rezistans gücü, ısınma süresi, günlük elektrik ve maliyet. Formüller, kaynaklar ve kabuller: `js/isihesap.js` başında.
 
 ## Test modu
 

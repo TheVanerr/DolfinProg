@@ -59,12 +59,15 @@ export function pdfYap({ tipler, resimler = {}, baslik = '', dil = 'tr' }) {
       c.push(`BT ${renk(r, 'rg')} /${kalin ? 'F2' : 'F1'} ${s2(boy)} Tf ${s2(x0)} ${Y(y)} Td <${cizimler(m, tip(kalin)).map(onalti).join('')}> Tj ET`);
       return g;
     },
-    /** Kelimeden böler; satıra sığmayan tek kelime olduğu gibi kalır */
+    /** Kelimeden böler; satıra sığmayan tek kelime harften bölünür */
     bol(m, en, boy, kalin = false) {
       const satir = [];
       for (const parca of m.split('\n')) {
         let s = '';
-        for (const k of parca.split(' ')) { const d = s ? `${s} ${k}` : k; if (s && p.genislik(d, boy, kalin) > en) { satir.push(s); s = k; } else s = d; }
+        for (let k of parca.split(' ')) {
+          while (p.genislik(k, boy, kalin) > en && k.length > 1) { let i = k.length - 1; while (i > 1 && p.genislik(k.slice(0, i), boy, kalin) > en) i -= 1; if (s) { satir.push(s); s = ''; } satir.push(k.slice(0, i)); k = k.slice(i); }
+          const d = s ? `${s} ${k}` : k; if (s && p.genislik(d, boy, kalin) > en) { satir.push(s); s = k; } else s = d;
+        }
         satir.push(s);
       }
       return satir;

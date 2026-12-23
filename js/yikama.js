@@ -4,7 +4,9 @@ import { boyla, h, kisaGun, simge } from './arac.js';
 import { bildir, depo, guvenli, ilkEsitleme, yazabilir } from './baglam.js';
 import { alanYaz, kayitKimligi, simdi } from './cekirdek.js';
 import { bakiciKur, EN_BUYUK, fotoTuru, KABUL, kucukResim } from './foto.js';
+import { raporPenceresi } from './hesapsayfa.js';
 import { eminMisiniz, pencere } from './pencere.js';
+import { yikamaRaporu } from './raporyikama.js';
 import { karisim_ as karisim, tablolar_, xlsxParcalari_ } from './tablo.js';
 import { dosyalar, MAKINE, sonSurum, sonTarih, surumEkle, surumler, TANK_EN, tankSayisiYaz, tankYaz, TEST_TIPI, testKopyasi, uyar, yeniTest } from './yikamaveri.js';
 import { zipYaz } from './zip.js';
@@ -43,6 +45,50 @@ function indir(veri, ad, tip) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 const excel = (kayitlar, ad) => indir(zipYaz(xlsxParcalari_(tablolar_(kayitlar))), `${ad}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+/* ── PDF rapor ── */
+
+const RAPOR_KENAR = 1400;
+/** Rapora girecek JPEG: orijinalden, açılamıyorsa (HEIC, bağlantı yok) küçük resimden. EXIF ve konum bilgisi geçmez */
+async function raporFotosu(testId, f) {
+  const cevir = async (veri, tip) => {
+    const adres = URL.createObjectURL(new Blob([veri], { type: tip }));
+    try {
+      const i = new Image();
+      i.src = adres;
+      await i.decode();
+      const oran = Math.min(1, RAPOR_KENAR / Math.max(i.naturalWidth, i.naturalHeight));
+      const t = h('canvas', { width: Math.max(1, Math.round(i.naturalWidth * oran)), height: Math.max(1, Math.round(i.naturalHeight * oran)) });
+      const c = t.getContext('2d');
+      c.fillStyle = '#fff';
+      c.fillRect(0, 0, t.width, t.height);
+      c.drawImage(i, 0, 0, t.width, t.height);
+      const b = await new Promise((r) => { t.toBlob(r, 'image/jpeg', 0.85); });
+      return { veri: new Uint8Array(await b.arrayBuffer()), en: t.width, boy: t.height };
+    } finally { URL.revokeObjectURL(adres); }
+  };
+  try { const v = await depo.orijinal(testId, f); if (v) return await cevir(v, f.tip); } catch { /* küçük resme düşülür */ }
+  try { const k = await depo.kucuk(testId, f); return k ? await cevir(k, 'image/jpeg') : null; } catch { return null; }
+}
+
+function testRaporu(test, surum) {
+  const resimler = dosyalar(test, surum.id).filter((f) => f.kucuk);
+  const not = h('textarea', { class: 'girdi', name: 'not', rows: 3, maxLength: 5000, placeholder: 'Müşterinin göreceği not. Çevrilmez, yazdığınız dilde çıkar.' });
+  raporPenceresi((dil, v) => yikamaRaporu({ test, surum, ...v }, dil), {
+    proje: `${test.firma} ${test.model}`,
+    ek: [h('p', {}, `V${surum.no} · ${gun(surum.tarih)}`),
+      h('label', { class: 'alan' }, h('span', {}, 'Rapora yazılacak not (isteğe bağlı)'), not), surum.notlar && dugme('Testin notunu kopyala', () => { not.value = surum.notlar; }, 'sade'),
+      surumler(test).length > 1 && h('label', { class: 'onay' }, h('input', { type: 'checkbox', name: 'hepsi' }), 'Öteki sürümlerin sonuçları da görünsün'),
+      resimler.length > 0 && h('div', { class: 'alan' }, h('span', {}, 'Fotoğraflar'), h('div', { class: 'rapor-foto' }, resimler.map((f) => h('label', {}, h('input', { type: 'checkbox', name: 'foto', value: f.id, checked: true, 'aria-label': f.ad || 'Fotoğraf' }), kucukCiz(test.id, f)))))],
+    async hazirla(form) {
+      const secili = resimler.filter((f) => form.getAll('foto').includes(f.id));
+      const fotolar = [];
+      for (const [i, f] of secili.entries()) { bildir(`Fotoğraf hazırlanıyor… ${i + 1}/${secili.length}`, { sure: 0 }); const x = await raporFotosu(test.id, f); if (x) fotolar.push(x); }
+      if (fotolar.length < secili.length) throw new Error(`${secili.length - fotolar.length} fotoğraf açılamadı. Bağlantıyı denetleyin ya da o fotoğrafların işaretini kaldırın.`);
+      return { not: form.get('not'), hepsi: form.has('hepsi'), fotolar };
+    }
+  });
+}
 
 /* ── Test bilgileri penceresi ── */
 
@@ -248,6 +294,7 @@ export function kayitSayfasi(kok, id) {
         h('div', { class: 'eylem' },
           yazabilir() && dugme([simge('kalem'), 'Bilgiler'], guvenli(() => testPenceresi({ test }))),
           yazabilir() && dugme([simge('kopya'), 'Kopyala'], guvenli(() => testPenceresi({ kopya: { test, surum } }))),
+          dugme([simge('yazdir'), 'PDF rapor'], () => testRaporu(test, surum), 'ana'),
           dugme([simge('tablo'), 'Excel'], guvenli(() => excel([test], `${test.firma} ${test.model}`))),
           yazabilir() && h('button', { type: 'button', class: 'simge-btn', title: 'Testi sil', 'aria-label': 'Testi sil', onclick: testiSil }, simge('sil')))),
       h('nav', { class: 'surumler', 'aria-label': 'Sürümler' }, l.map((x) => h('a', { href: yol(test, x), 'aria-current': x.id === surum.id ? 'page' : 'false', class: x.sonuc || '' }, h('b', {}, `V${x.no}`), h('span', {}, gun(x.tarih)))),

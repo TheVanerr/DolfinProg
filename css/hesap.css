@@ -70,3 +70,10 @@
 .s-kapak { fill: #fff1f1; stroke: var(--dolfin-deep); stroke-width: 3; }
 .s-kol { stroke: var(--dolfin-deep); stroke-width: 5; }
 .s-yukari { fill: none; stroke: var(--dolfin-deep); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.s-isitici { fill: none; stroke: #d00000; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.rapor-foto { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 280px; overflow: auto; }
+.rapor-foto label { position: relative; aspect-ratio: 1; cursor: pointer; }
+.rapor-foto input { position: absolute; top: 7px; left: 7px; z-index: 1; width: 21px; height: 21px; accent-color: var(--dolfin-deep); }
+.rapor-foto label:not(:has(:checked)) .kucuk { opacity: 0.4; }
+.onay { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.onay input { width: 20px; height: 20px; accent-color: var(--dolfin-deep); }
