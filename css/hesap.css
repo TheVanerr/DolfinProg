@@ -58,3 +58,15 @@
 @media (max-width: 480px) { .ana-deger strong { font-size: 46px; } .sema text { font-size: 16px; } .sema .s-deger { font-size: 19px; } }
 .canli { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: baseline; gap: 12px; width: fit-content; max-width: 100%; margin: 20px auto 0; padding: 10px 20px; border-radius: 16px; background: #1f2229; color: #d9dce3; box-shadow: var(--golge-2); font-variant-numeric: tabular-nums; }
 .canli b { color: #fff; font-size: 20px; }
+.iki-ana { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 20px; }
+.rapor-diller { display: grid; gap: 10px; }
+.not-satir.bilgi { background: #eef1f5; color: var(--text-2); }
+.s-mil { fill: none; stroke: #8b929e; stroke-width: 6; }
+.s-silindir { fill: #d5d9e0; stroke: #8b929e; stroke-width: 2; }
+.s-hava { fill: none; stroke: #2a78d6; stroke-width: 3; stroke-linejoin: round; }
+.s-tank { fill: #d5d9e0; stroke: #8b929e; stroke-width: 2; }
+.s-ayak { stroke: #8b929e; stroke-width: 4; }
+.s-ibre { stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.s-kapak { fill: #fff1f1; stroke: var(--dolfin-deep); stroke-width: 3; }
+.s-kol { stroke: var(--dolfin-deep); stroke-width: 5; }
+.s-yukari { fill: none; stroke: var(--dolfin-deep); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }

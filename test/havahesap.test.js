@@ -1,13 +1,11 @@
 /* Hava bıçağı hesabı: beklenen değerler elle, programdan bağımsız hesaplanmıştır; işlemler yanlarında yazılıdır */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { birlestir } from '../js/cekirdek.js';
-import { agiz, akiskanlik, ALANLAR, egriKur, havaKopyasi, havaTablosu, hesapla, KATALOG, katalogAlanlari, oku, ornekDoldur, ortamBasinci, surtunme, yaziOku, yeniHava } from '../js/havahesap.js';
-import { xlsxParcalari_ } from '../js/tablo.js';
+import { agiz, akiskanlik, ALANLAR, BASLANGIC, egriKur, hesapla, KATALOG, katalogAlanlari, oku, ortamBasinci, surtunme, yaziOku } from '../js/havahesap.js';
 
 const yakin = (a, b, oran, ne = '') => assert.ok(Math.abs(a - b) <= Math.abs(b) * oran, `${ne} beklenen ${b}, bulunan ${a}`);
 /** Santrifüj, 80'lik boru; ağız 500 × 1 mm */
-const temel = (ek) => ({ ...yeniHava({ firma: 'Örnek', model: 'Bıçak' }), blowerTipi: 'santrifuj', maxDebi: '600', maxBasinc: '100', boruCap: '80', boruBoy: '5', dirsek90: '2', agizBoy: '500', agizAcik: '1', mesafe: '50', ...ek });
+const temel = (ek) => ({ kip: 'blower', egriTipi: 'basit', debiEsas: 'emis', malzeme: 'paslanmaz', dirsekTipi: 'genis', agizTipi: 'yuvarlak', hedefYer: 'agiz', blowerTipi: 'santrifuj', maxDebi: '600', maxBasinc: '100', boruCap: '80', boruBoy: '5', dirsek90: '2', agizBoy: '500', agizAcik: '1', mesafe: '50', ...ek });
 const coz = (ek) => { const r = hesapla(temel(ek)); assert.equal(r.durum, 'tamam', JSON.stringify(r.ileti || r.eksik || r.hatali)); return r; };
 const toplam = (r) => r.kayiplar.reduce((t, x) => t + x.mbar, 0);
 
@@ -171,7 +169,7 @@ test('çalışma noktası yoksa neden söylenir', () => {
 });
 
 test('eksik ve hatalı giriş', () => {
-  assert.deepEqual(hesapla(yeniHava({ firma: 'a', model: 'b' })).eksik, ['maxDebi', 'maxBasinc', 'boruCap', 'boruBoy', 'agizBoy', 'agizAcik']);
+  assert.deepEqual(hesapla({}).eksik, ['maxDebi', 'maxBasinc', 'boruCap', 'boruBoy', 'agizBoy', 'agizAcik']);
   assert.deepEqual(hesapla({ ...temel(), egriTipi: 'nokta' }).eksik, ['noktalar']);
   assert.match(hesapla(temel({ boruCap: '0' })).hatali[0], /Boru iç çapı 8 ile 1.000 mm arasında/);
   assert.match(hesapla(temel({ dirsek90: '1.5' })).hatali[0], /tam sayı/);
@@ -204,26 +202,9 @@ test('sınırlar içindeki hiçbir giriş NaN ya da sonsuz üretmez', () => {
   assert.ok(say.tamam > 50 && say.yok > 10, JSON.stringify(say));
 });
 
-test('Excel: her satır başlık sayısı kadar; sonuçlar hesapla aynı', () => {
-  const l = [temel(), yeniHava({ firma: 'Boş', model: 'x' }), temel({ kip: 'hedef', hedefHiz: '390' })];
-  const [t] = havaTablosu(l);
-  assert.ok(t.satirlar.every((x) => x.length === t.basliklar.length));
-  assert.equal(t.satirlar[0][t.basliklar.findIndex(([a]) => a.startsWith('Çıkış hızı'))], Math.round(coz({}).hiz * 10) / 10);
-  assert.deepEqual(t.satirlar.map((x) => x.at(-2)), ['Hesaplandı', 'Eksik bilgi', 'Çalışma noktası yok']);
-  assert.ok(xlsxParcalari_([t]).some((p) => p.metin.includes('Hava bıçağı')));
-});
-
-test('kayıt eşitlemeye uygun; kopya ve örnek', () => {
-  const k = yeniHava({ firma: 'Örnek A.Ş.', model: 'KBN 1' });
-  assert.match(k.id, /^ornek-a-s-kbn-1-/);
-  assert.deepEqual([k.uygulama, k.surumler, k.fotograflar], ['hava', [], []]);
-  k.boruCap = '65'; k.notlar = 'not';
-  ornekDoldur(k);
-  assert.equal(k.boruCap, '65');
-  assert.equal(hesapla(k).durum, 'tamam');
-  assert.ok(Object.keys(k).every((a) => /^[A-Za-z][A-Za-z0-9]{0,30}$/.test(a)));
-  assert.equal(birlestir(k, structuredClone(k)).q1, k.q1);
-  const y = havaKopyasi(k, { firma: 'B', model: 'C' });
-  assert.notEqual(y.id, k.id);
-  assert.deepEqual([y.boruCap, y.notlar, y.firma, y.an], ['65', '', 'B', undefined]);
+test('sayfa açılınca gelen hesap sonuç verir; uyarılar üç dilde aynı sayıdadır', () => {
+  const r = hesapla(BASLANGIC);
+  assert.equal(r.durum, 'tamam');
+  yakin(r.hiz, 179, 0.01);
+  for (const ek of [{}, { boruCap: '30' }, { agizAcik: '0.1' }, { mesafe: '900' }]) { const say = ['tr', 'en', 'de'].map((d) => hesapla({ ...BASLANGIC, ...ek }, d).uyarilar); if (say[0]) assert.ok(say.every((l) => l.length === say[0].length && l.every((u) => u.metin && !/undefined|NaN/.test(u.metin)))); }
 });

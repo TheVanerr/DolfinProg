@@ -1,16 +1,11 @@
-/* Hava Bıçağı: liste ve hesap sayfası. Sonuç yazarken değişir, kutudan çıkınca kaydedilir. Hesap js/havahesap.js'tedir. */
+/* Hava Bıçağı: sonuç yazarken değişir, kayıt tutulmaz. Hesap js/havahesap.js'tedir. */
 
-import { boyla, h, kisaGun, simge } from './arac.js';
-import { bildir, depo, guvenli, ilkEsitleme, yazabilir } from './baglam.js';
-import { alanYaz, sade } from './cekirdek.js';
-import { AGIZ, alanAdi, ALANLAR, BLOWER_TIPI, DIRSEK, girilenler, havaKopyasi, havaTablosu, hesapla, KATALOG, KATALOG_ADRES, katalogAlanlari, MALZEME, NOKTA, ornekDoldur, uyar, yaziOku, yeniHava } from './havahesap.js';
-import { eminMisiniz, pencere } from './pencere.js';
-import { xlsxParcalari_ } from './tablo.js';
-import { zipYaz } from './zip.js';
+import { h, simge } from './arac.js';
+import { bildir } from './baglam.js';
+import { AGIZ, alanAdi, ALANLAR, BASLANGIC, BLOWER_TIPI, DIRSEK, hesapla, KATALOG, KATALOG_ADRES, katalogAlanlari, MALZEME, NOKTA, yaziOku } from './havahesap.js';
+import { dugme, raporDugmesi, sayfaBasi, sekmeBellegi } from './hesapsayfa.js';
+import { havaRaporu } from './raporhava.js';
 
-const yol = (k) => `#/hava/${k.id}`;
-const dugme = (ic, onclick, sinif = '') => h('button', { type: 'button', class: `btn ${sinif}`, onclick }, ic);
-const hesaplar = async () => (await depo.projeler()).filter((k) => k.uygulama === 'hava');
 const sayi = (n, b = 0) => n.toLocaleString('tr-TR', { minimumFractionDigits: b, maximumFractionDigits: b });
 /** Büyük sayı tam, küçük sayı ondalıklı okunur */
 const oku3 = (n) => sayi(n, Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 1 ? 1 : 2);
@@ -24,118 +19,45 @@ function s(etiket, ozellik = {}, ...cocuk) {
   return e;
 }
 
-function excel(kayitlar, ad) {
-  const veri = zipYaz(xlsxParcalari_(havaTablosu(kayitlar)));
-  const a = h('a', { href: URL.createObjectURL(new Blob([veri], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: `${ad}.xlsx`.replace(/[\\/:*?"<>|]+/g, ' ') });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
-
-async function bilgiPenceresi({ kayit, kopya } = {}) {
-  const asil = kayit || kopya || {};
-  const firmalar = [...new Set((await depo.projeler()).map((k) => k.firma).filter(Boolean))];
-  const metin = (ad, etiket, ek) => h('label', { class: 'alan' }, h('span', {}, etiket), h('input', { class: 'girdi', name: ad, value: asil[ad] || '', required: true, maxLength: 80, autocomplete: 'off', ...ek }));
-  const d = pencere(h('form', { class: 'pencere', onsubmit: guvenli(async (e) => {
-    e.preventDefault();
-    const v = Object.fromEntries([...new FormData(e.target)].map(([a, x]) => [a, x.trim()]));
-    if (!v.firma || !v.model) return;
-    if (kayit) await depo.projeDegistir(kayit.id, (k) => alanYaz(k, v));
-    else {
-      const yeni = kopya ? havaKopyasi(kopya, v) : yeniHava(v);
-      await depo.projeEkle(yeni);
-      location.hash = yol(yeni);
-    }
-    d.close();
-  }) }, h('h2', {}, kayit ? 'Hesap bilgileri' : kopya ? 'Yeni hesap olarak kopyala' : 'Yeni hesap'),
-  metin('firma', 'Firma', { autofocus: !kayit, list: 'hv-firmalar' }), h('datalist', { id: 'hv-firmalar' }, firmalar.map((f) => h('option', { value: f }))),
-  metin('model', 'Proje ya da makine', { placeholder: 'KBN 1B kurutma, üst bıçak…' }),
-  h('div', { class: 'pencere-alt' }, dugme('Vazgeç', () => d.close()), h('button', { class: 'btn ana' }, kayit ? 'Kaydet' : 'Hesabı aç'))));
-}
-
-/* ── Liste ── */
-
-const suzgec = { sorgu: '' };
-
-export function listeSayfasi(kok) {
-  const izgara = h('div', { class: 'kartlar' });
-  const adet = h('p');
-  let hepsi = [];
-  const kart = ({ k, r }) => h('a', { class: 'kart', href: yol(k) },
-    h('div', { class: 'kart-ust' }, h('div', {}, h('strong', {}, k.firma), h('span', {}, k.model)),
-      r.durum === 'tamam' && h('div', { class: 'hv-kart-hiz' }, h('b', {}, sayi(r.hiz)), h('span', {}, 'm/s'))),
-    h('div', { class: 'etiketler' }, h('span', {}, k.kip === 'hedef' ? 'Hız isteniyor' : k.blowerAdi || 'Blower belli'), k.agizBoy && k.agizAcik && h('span', {}, `Ağız ${k.agizBoy.replace('.', ',')} × ${k.agizAcik.replace('.', ',')} mm`)),
-    h('div', { class: 'kart-alt' }, r.durum === 'tamam' ? h('span', {}, `Parçada ${sayi(r.parcaHiz)} m/s · ${sayi(r.debi)} m³/h`) : h('span', { class: `rozet${r.durum === 'yok' ? ' degil' : ''}` }, r.durum === 'yok' ? 'Çalışma noktası yok' : 'Bilgi eksik'), h('time', {}, kisaGun(k.olusturma))));
-  const suz = () => {
-    const l = hepsi.filter(({ k }) => uyar(k, suzgec.sorgu, sade));
-    adet.textContent = hepsi.length ? `${hepsi.length} hesap` : '';
-    izgara.replaceChildren(...(l.length ? l.map(kart) : [h('p', { class: 'bos' }, hepsi.length ? 'Aramaya uyan hesap yok.' : ilkEsitleme() ? 'Hesaplar alınıyor…' : 'Henüz hesap yok. İlk hesabı “Yeni hesap” ile açın.')]));
-  };
-  kok.replaceChildren(
-    h('div', { class: 'sayfa-bas' }, h('div', {}, h('h1', {}, 'Hava Bıçağı'), adet),
-      h('div', { class: 'eylem' }, dugme([simge('tablo'), 'Excel'], guvenli(() => excel(hepsi.map((x) => x.k), 'Hava bıçağı hesapları'))), yazabilir() && dugme([simge('arti'), 'Yeni hesap'], guvenli(() => bilgiPenceresi()), 'ana'))),
-    h('div', { class: 'suz' }, h('label', { class: 'ara' }, simge('ara'), h('input', { class: 'girdi', type: 'search', placeholder: 'Firma, proje, blower ya da not ara', 'aria-label': 'Ara', value: suzgec.sorgu, oninput: (e) => { suzgec.sorgu = e.target.value; suz(); } }))),
-    izgara);
-  return {
-    baslik: 'Hava Bıçağı',
-    async ciz() { hepsi = (await hesaplar()).sort((a, b) => b.olusturma.localeCompare(a.olusturma)).map((k) => ({ k, r: hesapla(k) })); suz(); }
-  };
-}
-
 /* ── Hesap sayfası ── */
 
-export function kayitSayfasi(kok, id) {
-  let kayit = null;
-  let form = {}; // ekrandaki değerler: yazılıp henüz kaydedilmemiş olanlar dahil
-  let bilinen = null; // ekranın dayandığı kayıt
-  let yazilan = 0;
-  let bekleyenCizim = false;
+export function hesapSayfasiAc(kok) {
+  const { taslak: form, sakla, sifirla } = sekmeBellegi('hava', BASLANGIC);
   let istek = 0;
+  let kuruldu = false;
+  let neden = '';
+  let cizimler = [];
   const acik = { yontem: false, tablo: false };
   const formKutu = h('div');
   const sonucKutu = h('div');
   const serit = h('button', { type: 'button', class: 'hv-serit', onclick: () => sonucKutu.scrollIntoView({ behavior: 'smooth', block: 'start' }) });
   const p = { baslik: 'Hava Bıçağı', ciz, kapandi: false };
-
-  const yaziliyor = () => { const a = document.activeElement; return kok.contains(a) && a.matches('input:not([type=radio]), textarea'); };
-  const odakCikti = () => setTimeout(() => { if (bekleyenCizim && !p.kapandi && !yaziliyor()) ciz(); }, 150); // tıklanan düğme altından kaymasın
-  kok.addEventListener('focusout', odakCikti);
   const izle = new ResizeObserver(() => cizimler.forEach((f) => f()));
-  let cizimler = [];
-  p.kapat = () => { p.kapandi = true; kok.removeEventListener('focusout', odakCikti); izle.disconnect(); cancelAnimationFrame(istek); };
-
-  const ozu = (k) => JSON.stringify([k.firma, k.model, yazabilir(), Object.entries(girilenler(k)).filter(([, v]) => v !== '' && v !== null && v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))]);
-
-  const yaz = guvenli(async (yama) => {
-    Object.assign(form, yama);
-    sonucIste();
-    yazilan += 1;
-    try { await depo.projeDegistir(id, (k) => alanYaz(k, yama)); } finally { yazilan -= 1; if (!yazilan && !p.kapandi) await ciz(); }
-  });
-  /** Hangi alanların görüneceğini değiştiren seçim */
-  const yapiYaz = (yama) => { Object.assign(form, yama); formCiz(); return yaz(yama); };
+  p.kapat = () => { p.kapandi = true; izle.disconnect(); cancelAnimationFrame(istek); };
 
   const sonucIste = () => { cancelAnimationFrame(istek); istek = requestAnimationFrame(sonucCiz); };
+  const yaz = (yama) => { Object.assign(form, yama); sakla(); sonucIste(); };
+  /** Hangi alanların görüneceğini değiştiren seçim */
+  const yapiYaz = (yama) => { Object.assign(form, yama); formCiz(); yaz({}); };
 
   /* Form parçaları */
-  const kilit = () => !yazabilir();
   const bolum = (ad, im, ...ic) => h('section', { class: 'bolum' }, h('h2', {}, simge(im), ad), ...ic);
   const etiketli = (yazi, girdi, sinif = '') => h('label', { class: `alan ${sinif}` }, h('span', {}, yazi), girdi);
   const goster = (v) => String(v ?? '').replace('.', ',');
   function girdi(ad, yazi, ek = {}) {
     const [, , , , vars] = ALANLAR[ad];
-    return h('input', { class: 'girdi', type: 'text', inputmode: 'decimal', autocomplete: 'off', maxLength: 12, 'data-alan': ad, value: goster(form[ad]), placeholder: vars === null ? '' : goster(vars), disabled: kilit(), 'aria-label': yazi,
+    let gecerli = form[ad] ?? '';
+    return h('input', { class: 'girdi', type: 'text', inputmode: 'decimal', autocomplete: 'off', maxLength: 12, 'data-alan': ad, value: goster(form[ad]), placeholder: vars === null ? '' : goster(vars), 'aria-label': yazi,
       oninput: (e) => {
         const v = yaziOku(e.target.value);
         e.target.setAttribute('aria-invalid', String(v === null));
-        form[ad] = v === null ? e.target.value : v;
-        sonucIste();
+        if (v !== null) gecerli = v;
+        yaz({ [ad]: v === null ? e.target.value : v });
       },
       onchange: (e) => {
         const v = yaziOku(e.target.value);
         e.target.setAttribute('aria-invalid', 'false');
-        if (v === null) { bildir('Buraya sayı yazın.', { hata: true }); form[ad] = kayit[ad] ?? ''; e.target.value = goster(form[ad]); sonucIste(); return; }
+        if (v === null) { bildir('Buraya sayı yazın.', { hata: true }); yaz({ [ad]: gecerli }); e.target.value = goster(gecerli); return; }
         e.target.value = goster(v);
         const nokta = /^[qp]\d$/.test(ad) && form.katalog;
         yaz({ [ad]: v, ...(nokta && { katalog: '' }) });
@@ -144,17 +66,13 @@ export function kayitSayfasi(kok, id) {
   }
   const alan = (ad, yazi, ek) => { const y = yazi || (ALANLAR[ad][1] && ALANLAR[ad][1] !== 'adet' ? `${ALANLAR[ad][0]} (${ALANLAR[ad][1]})` : ALANLAR[ad][0]); return etiketli(y, girdi(ad, y, ek)); };
   const secim = (ad, liste, degisti = (v) => yaz({ [ad]: v }), deger = form[ad]) => {
-    const e = h('select', { class: 'girdi', 'data-alan': ad, disabled: kilit(), onchange: () => degisti(e.value) }, Object.entries(liste).map(([v, y]) => h('option', { value: v }, y)));
+    const e = h('select', { class: 'girdi', 'data-alan': ad, onchange: () => degisti(e.value) }, Object.entries(liste).map(([v, y]) => h('option', { value: v }, y)));
     e.value = deger ?? Object.keys(liste)[0];
     return e;
   };
-  const dugmeler = (ad, liste, yazi, deger) => h('div', { class: 'secim', role: 'radiogroup', 'aria-label': yazi }, Object.entries(liste).map(([v, y]) => h('label', {}, h('input', { type: 'radio', name: `hv-${ad}`, 'data-alan': `${ad}-${v}`, checked: v === deger, disabled: kilit(), onchange: () => yapiYaz({ [ad]: v }) }), h('span', {}, y))));
+  const dugmeler = (ad, liste, yazi, deger) => h('div', { class: 'secim', role: 'radiogroup', 'aria-label': yazi }, Object.entries(liste).map(([v, y]) => h('label', {}, h('input', { type: 'radio', name: `hv-${ad}`, 'data-alan': `${ad}-${v}`, checked: v === deger, onchange: () => yapiYaz({ [ad]: v }) }), h('span', {}, y))));
 
-  const katalogSec = guvenli(async (v) => {
-    if (!v) { yaz({ katalog: '' }); return; }
-    if (!form.katalog && [form.maxDebi, form.maxBasinc, form.q1, form.p1].some(Boolean) && !await eminMisiniz({ baslik: 'Blower bilgileri değişsin mi?', metin: 'Yazdığınız eğri noktalarının yerine katalogdakiler gelir.', sil: 'Değiştir', im: 'tablo' })) { formCiz(); return; }
-    await yapiYaz(katalogAlanlari(v));
-  });
+  const katalogSec = (v) => yapiYaz(v ? katalogAlanlari(v) : { ...Object.fromEntries(Object.keys(katalogAlanlari('e810')).filter((a) => /^[qp]\d$/.test(a)).map((a) => [a, ''])), katalog: '', blowerAdi: '', motorGucu: '', egriTipi: 'basit' });
 
   function blowerBolumu() {
     const hedef = form.kip === 'hedef';
@@ -166,7 +84,7 @@ export function kayitSayfasi(kok, id) {
       hedef ? h('div', { class: 'alanlar' }, alan('hedefHiz'), etiketli('Hız nerede?', secim('hedefYer', { agiz: 'Ağızdan çıkışta', parca: 'Parçada' })), etiketli('Blower tipi', secim('blowerTipi', adlar(BLOWER_TIPI), (v) => yapiYaz({ blowerTipi: v }))), verim)
         : [h('div', { class: 'alanlar hv-iki' },
           etiketli('Katalogdan seç', secim('katalog', { '': 'Elle gireceğim', ...adlar(KATALOG) }, katalogSec)),
-          etiketli('Blower modeli', h('input', { class: 'girdi', 'data-alan': 'blowerAdi', value: form.blowerAdi || '', maxLength: 80, autocomplete: 'off', disabled: kilit(), onchange: (e) => yaz({ blowerAdi: e.target.value.trim() }) })),
+          etiketli('Blower modeli', h('input', { class: 'girdi', 'data-alan': 'blowerAdi', value: form.blowerAdi || '', maxLength: 80, autocomplete: 'off', onchange: (e) => yaz({ blowerAdi: e.target.value.trim() }) })),
           etiketli('Blower tipi', secim('blowerTipi', adlar(BLOWER_TIPI), (v) => yapiYaz({ blowerTipi: v }))),
           etiketli('Debi birimi', secim('debiEsas', { emis: 'm³/h, emiş koşulunda', normal: 'Nm³/h (0 °C, 1013 mbar)' }))),
         katalog && h('p', { class: 'karisim' }, `50 Hz, ${sayi(katalog.kw, 1)} kW motor, tolerans ±%10. `, h('a', { href: `${KATALOG_ADRES}#page=${katalog.sayfa}`, target: '_blank', rel: 'noopener' }, `Elektror kataloğu, s. ${katalog.sayfa}`)),
@@ -179,8 +97,6 @@ export function kayitSayfasi(kok, id) {
 
   function formCiz() {
     const odak = formKutu.contains(document.activeElement) ? document.activeElement.dataset.alan : null;
-    const notlar = h('textarea', { class: 'girdi', rows: 2, maxLength: 5000, 'data-alan': 'notlar', disabled: kilit(), placeholder: 'Ölçülen hız, denenen ayar, parça…', oninput: (e) => boyla(e.target), onchange: (e) => yaz({ notlar: e.target.value.trim() }) });
-    notlar.value = form.notlar || '';
     formKutu.replaceChildren(
       blowerBolumu(),
       bolum('Boru', 'ileri',
@@ -191,24 +107,22 @@ export function kayitSayfasi(kok, id) {
         h('p', { class: 'karisim' }, 'Ağız genişliği tek bıçağındır. Cd, ağzın geçirdiği havanın ideale oranıdır; imalatçının verdiği değer varsa “Kendi katsayım”ı seçin.'),
         h('h3', { class: 'hv-alt' }, 'Bıçağa giden kollar'),
         h('div', { class: 'alanlar' }, alan('girisSayisi'), alan('kolCap', null, { placeholder: 'boru çapı' }), alan('kolBoy', 'Her kolun boyu (m)'), alan('kolDirsek'), etiketli('Kol cinsi', secim('kolMalzeme', { '': 'Boruyla aynı', ...adlar(MALZEME) }), 'hv-uzun'))),
-      bolum('Ortam ve notlar', 'not',
-        h('div', { class: 'alanlar' }, alan('sicaklikOrtam', 'Emiş havası (°C)'), alan('rakim'), alan('girisK')),
-        etiketli('Notlar', notlar)));
+      bolum('Ortam', 'not',
+        h('div', { class: 'alanlar' }, alan('sicaklikOrtam', 'Emiş havası (°C)'), alan('rakim'), alan('girisK'))));
     if (odak) { const e = formKutu.querySelector(`[data-alan="${odak}"]`); if (e) e.focus({ preventScroll: true }); }
-    requestAnimationFrame(() => boyla(notlar));
   }
 
   /* Sonuç */
   function sonucCiz() {
-    if (p.kapandi || !kayit) return;
+    if (p.kapandi) return;
     const r = hesapla(form);
+    neden = r.durum === 'tamam' ? '' : r.durum === 'yok' ? r.ileti : r.hatali[0] || `Eksik: ${r.eksik.map(alanAdi).join(', ')}.`;
     const cizim = [];
     const yer = (sinif, ciz_) => { const e = h('div', { class: sinif }); let en = 0; cizim.push(() => { const w = Math.floor(e.clientWidth); if (w > 60 && w !== en) { en = w; e.replaceChildren(ciz_(w)); } }); return e; };
     const ic = [];
     if (r.durum === 'eksik') {
       ic.push(h('section', { class: 'bolum hv-bos' }, h('h2', {}, simge('hava'), 'Sonuç için gerekenler'),
-        h('ul', { class: 'hv-eksik' }, r.hatali.map((x) => h('li', {}, h('span', { class: 'rozet degil' }, 'Düzeltin'), x)), r.eksik.map((a) => h('li', {}, h('span', { class: 'rozet kismen' }, 'Eksik'), alanAdi(a)))),
-        yazabilir() && r.eksik.length > 0 && h('div', { class: 'eylem' }, dugme('Boşları örnek değerlerle doldur', guvenli(async () => { const yama = {}; const k = { ...form }; ornekDoldur(k); for (const [a, v] of Object.entries(k)) if (a !== 'an' && v !== form[a]) yama[a] = v; await yapiYaz(yama); })))));
+        h('ul', { class: 'hv-eksik' }, r.hatali.map((x) => h('li', {}, h('span', { class: 'rozet degil' }, 'Düzeltin'), x)), r.eksik.map((a) => h('li', {}, h('span', { class: 'rozet kismen' }, 'Eksik'), alanAdi(a))))));
       serit.replaceChildren(h('span', {}, r.hatali.length ? r.hatali[0] : `Eksik: ${r.eksik.map(alanAdi).join(', ')}`));
     } else if (r.durum === 'yok') {
       ic.push(h('section', { class: 'bolum' }, h('h2', {}, simge('hava'), 'Sonuç yok'), h('div', { class: 'hv-uyari', role: 'status' }, h('span', { class: 'rozet degil' }, 'Hata'), h('p', {}, r.ileti))));
@@ -261,7 +175,7 @@ export function kayitSayfasi(kok, id) {
         'Parçadaki hız, düz jetin yavaşlama yasasından: Gutmark ve Wygnanski, 1976. Ağızdan yaklaşık 5 ağız açıklığı kadar uzağa dek hız düşmez.',
         'Blower havayı ısıtır, sıcaklık verimden bulunur. Boruda soğuma yok sayılır.',
         'Verim boş bırakılırsa yan kanallıda %40, santrifüjde %65 alınır. Güç ve sıcaklık bu yüzden yaklaşıktır.',
-        'Katalog eğrileri ±%10 toleranslıdır. Kesin karar için ağızda pitot tüpüyle ölçün, sonucu nota yazın.'].map((x) => h('li', {}, x))));
+        'Katalog eğrileri ±%10 toleranslıdır. Kesin karar için ağızda pitot tüpüyle ölçün.'].map((x) => h('li', {}, x))));
   }
 
   /* Şema: blower → boru → bıçak → jet → parça */
@@ -344,45 +258,14 @@ export function kayitSayfasi(kok, id) {
   }
 
   /* Sayfa */
-  async function ciz() {
-    const yeni = await depo.proje(id);
-    if (p.kapandi) return;
-    if (!yeni) {
-      kayit = null;
-      bilinen = null;
-      kok.replaceChildren(h('p', { class: 'bos' }, ilkEsitleme() ? 'Hesap alınıyor…' : 'Bu hesap bulunamadı ya da silinmiş. ', h('a', { href: '#/hava' }, 'Hesaplara dön')));
-      return;
-    }
-    if (yazilan) return; // yazma bitince yeniden çağrılır
-    p.baslik = `${yeni.firma} ${yeni.model}`;
-    if (bilinen !== null && ozu(yeni) === bilinen) { kayit = yeni; return; }
-    // Kendi yazdığımız kayıt ekrandakiyle aynıysa form olduğu gibi kalır
-    if (bilinen !== null && ozu(yeni) === ozu({ ...yeni, firma: kayit.firma, model: kayit.model, ...form })) { kayit = yeni; bilinen = ozu(yeni); return; }
-    if (bilinen !== null && yaziliyor()) { bekleyenCizim = true; return; }
-    bekleyenCizim = false;
-    const ilk = bilinen === null;
-    kayit = yeni;
-    bilinen = ozu(yeni);
-    form = girilenler(yeni);
-    const sil = guvenli(async () => {
-      if (!await eminMisiniz({ baslik: 'Hesap silinsin mi?', metin: `${kayit.firma} ${kayit.model}` })) return;
-      const isle = (silindi) => depo.projeDegistir(id, (k) => alanYaz(k, { silindi }));
-      location.hash = '#/hava';
-      await isle(true);
-      bildir('Hesap silindi', { dugme: 'Geri al', tikla: guvenli(() => isle(false)), sure: 10000 });
-    });
-    kok.replaceChildren(
-      h('a', { class: 'geri', href: '#/hava' }, simge('geri'), 'Hesaplar'),
-      h('div', { class: 'sayfa-bas' }, h('div', {}, h('h1', {}, kayit.firma), h('div', { class: 'etiketler' }, h('span', {}, kayit.model), h('span', {}, 'Hava bıçağı'))),
-        h('div', { class: 'eylem' },
-          yazabilir() && dugme([simge('kalem'), 'Bilgiler'], guvenli(() => bilgiPenceresi({ kayit }))),
-          yazabilir() && dugme([simge('kopya'), 'Kopyala'], guvenli(() => bilgiPenceresi({ kopya: { ...kayit, ...form } }))),
-          dugme([simge('tablo'), 'Excel'], guvenli(() => excel([{ ...kayit, ...form }], `Hava bıçağı ${kayit.firma} ${kayit.model}`))),
-          yazabilir() && h('button', { type: 'button', class: 'simge-btn', title: 'Hesabı sil', 'aria-label': 'Hesabı sil', onclick: sil }, simge('sil')))),
+  function ciz() { // eşitleme de çağırır: hesap veriye bağlı değildir, bir kez kurulur
+    if (kuruldu) return;
+    kuruldu = true;
+    kok.replaceChildren(sayfaBasi('Hava Bıçağı', 'Blower, boru ve ağız ölçüsünden havanın hızını görün', dugme([simge('yenile'), 'Sıfırla'], () => { sifirla(); formCiz(); sonucCiz(); }), raporDugmesi(() => neden, (dil) => havaRaporu(form, dil))),
       h('div', { class: 'iki hv-sayfa' }, formKutu, sonucKutu), serit);
     formCiz();
     sonucCiz();
-    if (ilk) izle.observe(sonucKutu);
+    izle.observe(sonucKutu);
   }
   return p;
 }

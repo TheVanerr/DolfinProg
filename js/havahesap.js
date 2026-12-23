@@ -1,7 +1,6 @@
-/* Hava bıçağı hesabı ve kaydı. Tarayıcıya bağlı değildir, testler aynı kodu çalıştırır.
+/* Hava bıçağı hesabı. Tarayıcıya bağlı değildir, testler aynı kodu çalıştırır.
 
-   Kayıt = { id, uygulama: 'hava', firma, model, olusturma, silindi, surumler: [], fotograflar: [], …ALANLAR'daki düz alanlar (yazı olarak) }
-   Yalnız girilenler saklanır, sonuç her açılışta yeniden hesaplanır.
+   Girdiler ALANLAR'daki düz alanlardır (yazı olarak). Kayıt tutulmaz.
 
    YÖNTEM. Hava ideal gazdır, kütle debisi (m) baştan sona aynıdır. Hesap ağızdan blowera doğru geriye yürür: verilen m için
    blowerın yenmesi gereken basınç bulunur (sistem). Blower eğrisiyle kesiştiği yer çalışma noktasıdır. "Hız istiyorum" kipi aynı
@@ -30,7 +29,7 @@
    (hava bıçağı için yaygın üretici değeri, ölçüm değildir).
    Verim ön değerleri: yan kanallı 0,40 (Elektror kataloğunda anma motor gücünden hesaplanan 0,20-0,52), santrifüj 0,65 (varsayım). */
 
-import { alanYaz, dosyaKimligi, simdi } from './cekirdek.js';
+import { sayici, secici } from './dil.js';
 
 const G = 1.4;
 const R = 287.05;
@@ -358,7 +357,7 @@ const ozet = (s, y) => {
 };
 
 /** @returns { durum: 'eksik', eksik, hatali } | { durum: 'yok', neden, ileti, grafik } | { durum: 'tamam', …ozet, uyarilar, oneriler, grafik, g } */
-export function hesapla(kayit) {
+export function hesapla(kayit, dil = 'tr') {
   const { g, eksik, hatali } = oku(kayit);
   if (eksik.length || hatali.length) return { durum: 'eksik', eksik, hatali };
   const s = hazirla(g);
@@ -367,7 +366,7 @@ export function hesapla(kayit) {
   const grafik = grafikVerisi(s, egri, c.y);
   if (!c.y) return { durum: 'yok', neden: c.neden, ileti: yokIletisi(s, c), grafik, g };
   const o = ozet(s, c.y);
-  return { durum: 'tamam', ...o, g, uyarilar: uyarilar(s, egri, o), oneriler: oneriler(g, o), grafik };
+  return { durum: 'tamam', ...o, g, uyarilar: uyarilar(s, egri, o, dil), oneriler: oneriler(g, o), grafik };
 }
 
 function yokIletisi(s, c) {
@@ -391,36 +390,39 @@ function grafikVerisi(s, egri, y) {
 
 /* ── Uyarı ve öneriler ── */
 
-function uyarilar(s, egri, o) {
+function uyarilar(s, egri, o, dil) {
   const l = [];
-  const ekle = (tur, metin) => l.push({ tur, metin });
+  const c = secici(dil);
+  const f = sayici(dil);
+  const n = (x, b = 0) => f(x, b, true);
+  const ekle = (tur, tr, en, de) => l.push({ tur, metin: c(tr, en, de) });
   const pay = (...k) => o.kayiplar.filter((x) => k.includes(x.kimlik)).reduce((t, x) => t + x.mbar, 0) / o.basinc;
-  if (o.boruBogulmus) ekle('hata', 'Hava boruda ya da kolda ses hızına dayanıyor. Boru bu debi için çok dar, sonuç yalnız sınırı gösterir.');
-  else if (Math.max(o.boruMach, o.kolMach) > 0.3) ekle('uyari', 'Boruda hız çok yüksek (ses hızının %30’undan fazla). Dirsek kayıpları burada hesaptan büyük çıkar, boruyu büyütün.');
-  if (o.bogulmus) ekle('uyari', 'Ağız ses hızında boğulmuş: basıncı artırmak çıkış hızını artırmaz. Jet ağızdan sonra genleşir, parçadaki hız yaklaşıktır.');
+  if (o.boruBogulmus) ekle('hata', 'Hava boruda ya da kolda ses hızına dayanıyor. Boru bu debi için çok dar, sonuç yalnız sınırı gösterir.', 'Air reaches sonic velocity in the pipe or branch. The pipe is far too narrow for this flow; the result only shows the limit.', 'Die Luft erreicht im Rohr oder Abzweig Schallgeschwindigkeit. Das Rohr ist für diesen Volumenstrom viel zu eng; das Ergebnis zeigt nur die Grenze.');
+  else if (Math.max(o.boruMach, o.kolMach) > 0.3) ekle('uyari', 'Boruda hız çok yüksek (ses hızının %30’undan fazla). Dirsek kayıpları burada hesaptan büyük çıkar, boruyu büyütün.', 'Very high pipe velocity (above 30 % of the speed of sound). Real elbow losses exceed the calculation; use a larger pipe.', 'Sehr hohe Rohrgeschwindigkeit (über 30 % der Schallgeschwindigkeit). Reale Bogenverluste sind größer als berechnet; größeres Rohr verwenden.');
+  if (o.bogulmus) ekle('uyari', 'Ağız ses hızında boğulmuş: basıncı artırmak çıkış hızını artırmaz. Jet ağızdan sonra genleşir, parçadaki hız yaklaşıktır.', 'The slot is choked at sonic velocity: more pressure does not increase the outlet velocity. The jet expands after the slot; the velocity at the part is approximate.', 'Der Spalt ist mit Schallgeschwindigkeit gesperrt: mehr Druck erhöht die Austrittsgeschwindigkeit nicht. Der Strahl expandiert danach; die Geschwindigkeit am Teil ist ein Näherungswert.');
   const yol = pay('surtunme', 'dirsek', 'ek', 'dagitim', 'kol', 'giris', 'bogulma');
-  if (yol > 0.25) ekle('uyari', `Boru yolundaki kayıp, blower basıncının yüzde ${yaz(yol * 100)} kadarı. Boru ya da kol çapı dar.`);
+  if (yol > 0.25) ekle('uyari', `Boru yolundaki kayıp, blower basıncının yüzde ${n(yol * 100)} kadarı. Boru ya da kol çapı dar.`, `Pipe losses are about ${n(yol * 100)} % of the blower pressure. The pipe or branch diameter is too small.`, `Die Rohrverluste betragen etwa ${n(yol * 100)} % des Gebläsedrucks. Rohr- oder Abzweigdurchmesser ist zu klein.`);
   const enHiz = Math.max(o.boruHiz, o.kolHiz);
-  if (enHiz > 30 && !o.boruBogulmus) ekle('bilgi', `${o.kolHiz > o.boruHiz ? 'Kolda' : 'Boruda'} hız ${yaz(enHiz)} m/s. Pratik kural: 30 m/s altı daha sessiz ve az kayıplıdır.`);
+  if (enHiz > 30 && !o.boruBogulmus) ekle('bilgi', `${o.kolHiz > o.boruHiz ? 'Kolda' : 'Boruda'} hız ${n(enHiz)} m/s. Pratik kural: 30 m/s altı daha sessiz ve az kayıplıdır.`, `Velocity in the ${o.kolHiz > o.boruHiz ? 'branch' : 'pipe'} is ${n(enHiz)} m/s. Rule of thumb: below 30 m/s is quieter with lower losses.`, `Geschwindigkeit im ${o.kolHiz > o.boruHiz ? 'Abzweig' : 'Rohr'} ${n(enHiz)} m/s. Faustregel: unter 30 m/s ist leiser und verlustärmer.`);
   // Girişteki hava hızının basıncı bıçak içi basınca göre büyükse ağız boyunca eşit dağılmaz
   const dinamik = (1 + 0.2 * o.kolMach ** 2) ** 3.5 - 1;
-  if (dinamik * s.pOrtam / 100 > 0.1 * o.bicakBasinc) ekle('uyari', 'Bıçağa giriş hızı, bıçak içi basınca göre yüksek: hava ağız boyunca eşit dağılmayabilir. Giriş sayısını ya da kol çapını artırın.');
+  if (dinamik * s.pOrtam / 100 > 0.1 * o.bicakBasinc) ekle('uyari', 'Bıçağa giriş hızı, bıçak içi basınca göre yüksek: hava ağız boyunca eşit dağılmayabilir. Giriş sayısını ya da kol çapını artırın.', 'Knife inlet velocity is high relative to the internal pressure: air may not distribute evenly along the slot. Add inlets or enlarge the branches.', 'Eintrittsgeschwindigkeit ist im Verhältnis zum Innendruck hoch: die Luft verteilt sich eventuell ungleichmäßig. Mehr Eintritte oder größere Abzweige vorsehen.');
   if (egri) {
-    if (s.egriTipi === 'basit') ekle('bilgi', `Eğri, en büyük debi ve basınçtan ${s.blowerTipi === 'santrifuj' ? 'parabol' : 'doğru'} olarak yaklaşık çizildi. Katalogdan nokta yazarsanız sonuç kesinleşir.`);
+    if (s.egriTipi === 'basit') ekle('bilgi', `Eğri, en büyük debi ve basınçtan ${s.blowerTipi === 'santrifuj' ? 'parabol' : 'doğru'} olarak yaklaşık çizildi. Katalogdan nokta yazarsanız sonuç kesinleşir.`, `The blower curve is approximated from maximum flow and pressure (${s.blowerTipi === 'santrifuj' ? 'parabola' : 'straight line'}). Catalogue points give a more accurate result.`, `Die Gebläsekennlinie ist aus Maximalvolumenstrom und -druck angenähert (${s.blowerTipi === 'santrifuj' ? 'Parabel' : 'Gerade'}). Katalogpunkte liefern ein genaueres Ergebnis.`);
     const q = o.debi;
     const d = (egri.qSon - egri.qIlk) * 0.01;
-    if (egri.p(Math.min(egri.qSon, q + d)) > egri.p(Math.max(egri.qIlk, q - d))) ekle('uyari', 'Çalışma noktası eğrinin yükselen kolunda: blower burada dalgalanabilir (pompaj). Debiyi artırın.');
-    else if (s.egriTipi === 'nokta' && q < egri.qIlk + 0.08 * (egri.qSon - egri.qIlk)) ekle('uyari', 'Çalışma noktası eğrinin sol ucunda. Katalogda uç, izin verilen en büyük basınçtır: emniyet ventili açabilir, blower ısınır.');
-    else if (s.egriTipi === 'basit' && q < 0.2 * egri.qSon) ekle('uyari', 'Blower çok kısık çalışıyor (en büyük debinin %20’sinden az). Isınma ve pompaj sınırını katalogdan denetleyin.');
-    if (s.hz > s.hzKatalog) ekle('bilgi', 'Katalog frekansının üstünde güç isteği hızla artar. Motorun ve blowerın izin verilen devrini denetleyin.');
+    if (egri.p(Math.min(egri.qSon, q + d)) > egri.p(Math.max(egri.qIlk, q - d))) ekle('uyari', 'Çalışma noktası eğrinin yükselen kolunda: blower burada dalgalanabilir (pompaj). Debiyi artırın.', 'Operating point is on the rising part of the curve: the blower may surge. Increase the flow.', 'Betriebspunkt liegt auf dem steigenden Ast: das Gebläse kann pumpen. Volumenstrom erhöhen.');
+    else if (s.egriTipi === 'nokta' && q < egri.qIlk + 0.08 * (egri.qSon - egri.qIlk)) ekle('uyari', 'Çalışma noktası eğrinin sol ucunda. Katalogda uç, izin verilen en büyük basınçtır: emniyet ventili açabilir, blower ısınır.', 'Operating point is at the left end of the curve, the highest permitted pressure: the relief valve may open and the blower heats up.', 'Betriebspunkt liegt am linken Kennlinienende, dem höchsten zulässigen Druck: das Sicherheitsventil kann öffnen, das Gebläse erwärmt sich.');
+    else if (s.egriTipi === 'basit' && q < 0.2 * egri.qSon) ekle('uyari', 'Blower çok kısık çalışıyor (en büyük debinin %20’sinden az). Isınma ve pompaj sınırını katalogdan denetleyin.', 'The blower is heavily throttled (below 20 % of maximum flow). Check heating and surge limits in the catalogue.', 'Das Gebläse ist stark gedrosselt (unter 20 % des Maximalvolumenstroms). Erwärmung und Pumpgrenze im Katalog prüfen.');
+    if (s.hz > s.hzKatalog) ekle('bilgi', 'Katalog frekansının üstünde güç isteği hızla artar. Motorun ve blowerın izin verilen devrini denetleyin.', 'Above the catalogue frequency the power demand rises quickly. Check the permitted speed of motor and blower.', 'Oberhalb der Katalogfrequenz steigt der Leistungsbedarf schnell. Zulässige Drehzahl von Motor und Gebläse prüfen.');
   }
-  if (s.motorGucu && o.guc > s.motorGucu) ekle('hata', `Gereken mil gücü yaklaşık ${yaz(o.guc, 1)} kW, motor ${yaz(s.motorGucu, 1)} kW. Motor aşırı yüklenir.`);
-  if (o.sicaklik > 80) ekle('uyari', `Hava yaklaşık ${yaz(o.sicaklik)} °C çıkıyor: hortum, conta ve parça için sıcaklık sınırını denetleyin.`);
-  if (s.mesafe > s.agizBoy) ekle('uyari', 'Parça, ağız genişliğinden daha uzakta: jet yanlardan da dağılır, parçadaki hız hesaptan düşük olur.');
-  if (o.parcaHiz < 25) ekle('uyari', `Parçada hız ${yaz(o.parcaHiz)} m/s, düşük. Plant Services dergisi üfleme için malzemeye göre 25-203 m/s (5.000-40.000 fpm) verir.`);
-  else ekle('bilgi', 'Kurutma için gereken hız parçaya ve sıvıya göre değişir: Plant Services dergisi 25-203 m/s (5.000-40.000 fpm) ve 25-50 mm uzaklık önerir. Kendi parçanızda deneyin.');
+  if (s.motorGucu && o.guc > s.motorGucu) ekle('hata', `Gereken mil gücü yaklaşık ${n(o.guc, 1)} kW, motor ${n(s.motorGucu, 1)} kW. Motor aşırı yüklenir.`, `Required shaft power is about ${n(o.guc, 1)} kW, motor ${n(s.motorGucu, 1)} kW. The motor is overloaded.`, `Erforderliche Wellenleistung etwa ${n(o.guc, 1)} kW, Motor ${n(s.motorGucu, 1)} kW. Der Motor wird überlastet.`);
+  if (o.sicaklik > 80) ekle('uyari', `Hava yaklaşık ${n(o.sicaklik)} °C çıkıyor: hortum, conta ve parça için sıcaklık sınırını denetleyin.`, `Air leaves the blower at about ${n(o.sicaklik)} °C: check temperature limits of hoses, seals and parts.`, `Die Luft verlässt das Gebläse mit etwa ${n(o.sicaklik)} °C: Temperaturgrenzen von Schläuchen, Dichtungen und Teilen prüfen.`);
+  if (s.mesafe > s.agizBoy) ekle('uyari', 'Parça, ağız genişliğinden daha uzakta: jet yanlardan da dağılır, parçadaki hız hesaptan düşük olur.', 'The part is farther away than the slot length: the jet also spreads sideways and the real velocity is lower.', 'Das Teil ist weiter entfernt als die Spaltlänge: der Strahl weitet sich auch seitlich auf, die reale Geschwindigkeit ist geringer.');
+  if (o.parcaHiz < 25) ekle('uyari', `Parçada hız ${n(o.parcaHiz)} m/s, düşük. Plant Services dergisi üfleme için malzemeye göre 25-203 m/s (5.000-40.000 fpm) verir.`, `Velocity at the part is low: ${n(o.parcaHiz)} m/s. Plant Services magazine quotes 25-203 m/s (5,000-40,000 fpm) for blow-off, depending on the material.`, `Geschwindigkeit am Teil ist niedrig: ${n(o.parcaHiz)} m/s. Die Zeitschrift Plant Services nennt je nach Material 25-203 m/s (5.000-40.000 fpm) zum Abblasen.`);
+  else ekle('bilgi', 'Kurutma için gereken hız parçaya ve sıvıya göre değişir: Plant Services dergisi 25-203 m/s (5.000-40.000 fpm) ve 25-50 mm uzaklık önerir. Kendi parçanızda deneyin.', 'The velocity needed for drying depends on part and liquid: Plant Services magazine suggests 25-203 m/s (5,000-40,000 fpm) at 25-50 mm. Test on your own part.', 'Die zum Trocknen nötige Geschwindigkeit hängt von Teil und Flüssigkeit ab: Die Zeitschrift Plant Services empfiehlt 25-203 m/s (5.000-40.000 fpm) bei 25-50 mm. Am eigenen Teil testen.');
   const sira = { hata: 0, uyari: 1, bilgi: 2 };
-  return l.sort((a, b) => sira[a.tur] - sira[b.tur]);
+  return l.sort((a, x) => sira[a.tur] - sira[x.tur]);
 }
 
 /** Tek bir şey değişseydi ne olurdu? Blower kipinde hızlar, hedef kipinde basınç ve güç */
@@ -445,43 +447,7 @@ function oneriler(g, o) {
   return l;
 }
 
-/* ── Kayıt ── */
+/* ── Başlangıç ── */
 
-/** Örnek değerler: gerçek bir müşteriye ait değildir */
-export const ORNEK = { boruCap: '80', boruBoy: '4', dirsek90: '3', agizBoy: '600', agizAcik: '1', mesafe: '50', hedefHiz: '120' };
-export function yeniHava({ firma, model, ...alanlar }) {
-  return { id: dosyaKimligi(`${firma} ${model}`), uygulama: 'hava', firma, model, olusturma: simdi(), kip: 'blower', blowerTipi: 'yankanal', egriTipi: 'basit', debiEsas: 'emis', malzeme: 'paslanmaz', dirsekTipi: 'genis', agizTipi: 'yuvarlak', hedefYer: 'agiz', ...alanlar, surumler: [], fotograflar: [] };
-}
-const KIMLIK = ['id', 'uygulama', 'firma', 'model', 'olusturma', 'silindi', 'an', 'surumler', 'fotograflar'];
-export const girilenler = (k) => Object.fromEntries(Object.entries(k).filter(([a]) => !KIMLIK.includes(a)));
-/** Aynı girişlerle yeni kayıt; notlar kopyalanmaz */
-export const havaKopyasi = (k, kim) => yeniHava({ ...girilenler(k), notlar: '', ...kim });
-/** Yalnız boş alanları doldurur */
-export function ornekDoldur(k) {
-  const yama = Object.fromEntries(Object.entries(ORNEK).filter(([a]) => !String(k[a] ?? '').trim()));
-  if (k.kip !== 'hedef' && oku(k).eksik.some((a) => ['maxDebi', 'maxBasinc', 'noktalar'].includes(a))) Object.assign(yama, katalogAlanlari('e810'));
-  alanYaz(k, yama);
-}
-
-/** Aramadaki her kelime hesabın adında, blowerında ya da notunda geçmeli */
-export function uyar(k, sorgu, sade) {
-  const metin = sade([k.firma, k.model, k.blowerAdi, k.notlar].join(' '));
-  return sade(sorgu).split(/\s+/).every((x) => metin.includes(x));
-}
-
-/** Excel sayfası: girilenler ve hesaplanan sonuç (js/tablo.js > xlsxParcalari_ biçiminde) */
-export function havaTablosu(kayitlar) {
-  const say = (v) => (String(v ?? '').trim() === '' || !Number.isFinite(Number(v)) ? '' : Number(v));
-  const yv = (n, b) => (Number.isFinite(n) ? Math.round(n * 10 ** b) / 10 ** b : '');
-  const satirlar = kayitlar.map((k) => {
-    const r = hesapla(k);
-    const o = r.durum === 'tamam' ? r : {};
-    const { g } = oku(k);
-    return [k.firma, k.model, g.kip === 'blower' ? 'Blower belli' : 'Hız isteniyor', k.blowerAdi || '', g.kip === 'blower' ? BLOWER_TIPI[g.blowerTipi].ad : '',
-      ...['boruCap', 'boruBoy', 'dirsek90', 'dirsek45', 'bicakSayisi', 'agizBoy', 'agizAcik', 'mesafe'].map((a) => say(k[a])), g.cd ?? '',
-      yv(o.hiz, 1), yv(o.parcaHiz, 1), yv(o.debi, 0), yv(o.basinc, 1), yv(o.bicakBasinc, 1), yv(o.boruHiz, 1), yv(o.sicaklik, 0), yv(o.guc, 2), yv(o.kuvvet, 1),
-      r.durum === 'eksik' ? 'Eksik bilgi' : r.durum === 'yok' ? 'Çalışma noktası yok' : 'Hesaplandı', k.notlar || ''];
-  });
-  return [{ ad: 'Hava bıçağı', satirlar, basliklar: [['Firma', 26], ['Proje', 22], ['Hesap', 14], ['Blower', 26], ['Blower tipi', 13], ['Boru iç çapı (mm)', 11], ['Boru boyu (m)', 10], ['90° dirsek', 9], ['45° dirsek', 9], ['Bıçak sayısı', 9], ['Ağız genişliği (mm)', 11],
-    ['Ağız açıklığı (mm)', 11], ['Uzaklık (mm)', 10], ['Cd', 7], ['Çıkış hızı (m/s)', 11], ['Parçada hız (m/s)', 11], ['Debi, emiş (m³/h)', 12], ['Blower basıncı (mbar)', 12], ['Bıçak içi basınç (mbar)', 12], ['Boruda hız (m/s)', 11], ['Hava sıcaklığı (°C)', 11], ['Mil gücü (kW)', 10], ['Kuvvet (N)', 10], ['Durum', 18], ['Notlar', 60]] }];
-}
+/** Sayfa açılınca gelen hesap: katalogdaki bir blower, olağan boru ve ağız */
+export const BASLANGIC = { kip: 'blower', hedefYer: 'agiz', malzeme: 'paslanmaz', dirsekTipi: 'genis', agizTipi: 'yuvarlak', ...katalogAlanlari('e810'), boruCap: '80', boruBoy: '4', dirsek90: '3', agizBoy: '600', agizAcik: '1', mesafe: '50', hedefHiz: '120' };

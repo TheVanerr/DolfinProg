@@ -1,7 +1,7 @@
 /* Pompa hesabının motoru, bağımsız elle hesaplarla */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alan, BASLANGIC, buharBasinci, coz, egriFonksiyonu, egriOku, frekansta, fT, G, gereken, girdiler, hat, havaBasinci, karsilastir, surtunme, uyarilar, viskozite, yeniPompaHesabi, yogunluk } from '../js/pompahesap.js';
+import { alan, BASLANGIC, buharBasinci, coz, egriFonksiyonu, egriOku, frekansta, fT, G, gereken, girdiler, hat, havaBasinci, karsilastir, surtunme, uyarilar, viskozite, yogunluk } from '../js/pompahesap.js';
 
 const yakin = (a, b, oran = 0.01) => assert.ok(Math.abs(a - b) <= Math.abs(b) * oran + 1e-9, `${a} ≠ ${b}`);
 const P = { hz: 50, kW: 3, tMax: 110, egri: [[0, 40], [6, 39], [12, 37], [18, 33], [24, 27], [30, 19]], guc: [[0, 1], [30, 2.8]], npsh: [[6, 1], [30, 4]] };
@@ -98,12 +98,6 @@ test('eksik ve bozuk girdi söylenir; sıcak su ve düşük tank emişi bozar', 
   assert.ok(uyarilar(g, P, coz(g, P)).some((u) => u.ne === 'hata' && /kaynar|Kavitasyon/.test(u.yazi)));
   assert.ok(egriOku('0 30\n10 25,5\n20 10').egri[1][1] === 25.5);
   for (const m of ['', '0 30\n10', '0 30\n10 31\n20 32', '0 a\n1 2\n3 1', '0 30\n0 20\n5 1']) assert.ok(egriOku(m).hata);
-});
-
-test('kopya girdileri taşır, kimliği taşımaz', () => {
-  const a = yeniPompaHesabi({ firma: 'A', model: 'B' });
-  const b = yeniPompaHesabi({ firma: 'C', model: 'D' }, { ...a, basmaBoy: '9', silindi: true });
-  assert.equal(b.basmaBoy, '9'); assert.notEqual(a.id, b.id); assert.equal(b.silindi, undefined); assert.equal(b.firma, 'C');
 });
 
 test('katalog: her pompa tutarlı ve hesaba girer', async () => {

@@ -11,7 +11,7 @@
    Su:         yoğunluk Kell (1975), viskozite Vogel, buhar basıncı Antoine bağıntısı; birkaç % deterjanlı su, su sayılır.
    Pompa eğrisinin noktaları arası tekdüze kübik (PCHIP) ile geçilir; yayımlanmış aralığın dışına çıkılmaz. */
 
-import { dosyaKimligi, simdi } from './cekirdek.js';
+import { sayici, secici } from './dil.js';
 
 export const G = 9.80665;
 
@@ -24,15 +24,14 @@ export const MALZEME = { paslanmaz: ['Paslanmaz çelik', 0.03], celik: ['Siyah �
 /** Crane TP-410 eşdeğer uzunluk çarpanları: K = n·fT */
 export const PARCA = { d90: ['90° dirsek', 30], d90u: ['90° uzun dirsek (R = 1,5D)', 14], d45: ['45° dirsek', 16], te: ['T, yandan geçiş', 60], vana: ['Küresel vana', 3], kelebek: ['Kelebek vana', 45], cek: ['Çekvalf (çalpara)', 100] };
 
-/** Yeni hesabın başlangıcı: olağan bir kabin hattı. Bütün alanlar düz yazıdır, sonuç saklanmaz */
+/** Sayfa açılınca gelen hesap: olağan bir kabin hattı. Bütün alanlar düz yazıdır */
 export const BASLANGIC = {
-  pompa: '', ozelEgri: '', frekans: '50', sicaklik: '60', rakim: '0',
+  pompa: 'Lowara ESHE 32-200/30 50Hz', ozelEgri: '', frekans: '50', sicaklik: '60', rakim: '0',
   seviye: '0.5', emisCap: '56.3', emisBoy: '1', emisMalzeme: 'paslanmaz', emisD90: '1', emisVana: '1', emisFiltre: '0',
   basmaCap: '44.3', basmaBoy: '6', basmaMalzeme: 'paslanmaz', basmaD90: '5', basmaD90u: '0', basmaD45: '0', basmaTe: '0', basmaVana: '1', basmaKelebek: '0', basmaCek: '0', filtre: '0', yukseklik: '1.5',
   kolCap: '29.7', kolBoy: '1.5', kolSayi: '2',
   nozzleSayi: '20', nozzleTur: 'katalog', nozzleDebi: '10', nozzleBasinc: '3', nozzleDelik: '2.5', nozzleCd: '0.9', hedef: '3'
 };
-export const yeniPompaHesabi = ({ firma, model }, kaynak) => ({ ...BASLANGIC, ...(kaynak && Object.fromEntries(Object.keys(BASLANGIC).filter((a) => typeof kaynak[a] === 'string').map((a) => [a, kaynak[a]]))), id: dosyaKimligi(`pompa ${firma} ${model}`), uygulama: 'pompa', firma, model, olusturma: simdi(), surumler: [], fotograflar: [] });
 
 /* ── Su ── */
 
@@ -232,28 +231,31 @@ export function gereken(g) {
 const solda = (pompa, s) => !!pompa.kaynak && s.q < s.f.egri[1][0] * 0.98;
 
 /** Uyarılar: { ne: 'hata' | 'uyari', yazi }. Hız sınırları yaygın tasarım kuralıdır, kesin sınır değildir */
-export function uyarilar(g, pompa, s) {
+export function uyarilar(g, pompa, s, dil = 'tr') {
   const u = [];
-  const ek = (ne, yazi) => u.push({ ne, yazi });
-  const n = (v, b = 1) => v.toLocaleString('tr-TR', { maximumFractionDigits: b, minimumFractionDigits: b });
-  if (pompa.tMax && g.sicaklik > pompa.tMax) ek('hata', `Pompa en çok ${pompa.tMax} °C için; su ${n(g.sicaklik, 0)} °C.`);
-  if (g.frekans > pompa.hz * 1.001) ek('uyari', `Pompa ${pompa.hz} Hz için; ${n(g.frekans, 0)} Hz'te motor gücü ve mekanik dayanım üreticiye sorulmalı.`);
+  const c = secici(dil);
+  const n = sayici(dil);
+  const ek = (ne, tr, en, de) => u.push({ ne, yazi: c(tr, en, de) });
+  if (pompa.tMax && g.sicaklik > pompa.tMax) ek('hata', `Pompa en çok ${pompa.tMax} °C için; su ${n(g.sicaklik, 0)} °C.`, `Pump is rated for max. ${pompa.tMax} °C; the water is ${n(g.sicaklik, 0)} °C.`, `Pumpe ist für max. ${pompa.tMax} °C zugelassen; das Wasser hat ${n(g.sicaklik, 0)} °C.`);
+  if (g.frekans > pompa.hz * 1.001) ek('uyari', `Pompa ${pompa.hz} Hz için; ${n(g.frekans, 0)} Hz'te motor gücü ve mekanik dayanım üreticiye sorulmalı.`, `Pump is rated for ${pompa.hz} Hz; motor power and mechanical limits at ${n(g.frekans, 0)} Hz must be confirmed by the manufacturer.`, `Pumpe ist für ${pompa.hz} Hz ausgelegt; Motorleistung und mechanische Grenzen bei ${n(g.frekans, 0)} Hz beim Hersteller klären.`);
   if (s.durum !== 'tamam') return u;
-  if (s.npshVar <= 0) ek('hata', 'Emişte su kaynar: pompa su çekemez. Sıcaklığı düşürün, tankı yükseltin ya da emişi rahatlatın.');
-  else if (s.npshGerek !== null && s.npshVar < s.npshGerek) ek('hata', `Kavitasyon olur: emişte ${n(s.npshVar)} m var, pompa ${n(s.npshGerek)} m istiyor.`);
-  else if (s.npshGerek !== null && s.npshVar < s.npshGerek + 1) ek('uyari', `Emiş payı dar: ${n(s.npshVar)} m var, pompa ${n(s.npshGerek)} m istiyor. En az 1 m pay bırakın.`);
-  else if (s.npshGerek === null && s.npshVar < 4) ek('uyari', `Emişte kalan ${n(s.npshVar)} m. Bu pompanın NPSH değeri elde yok, katalogdan karşılaştırın.`);
-  if (s.h.emis.v > 2) ek('uyari', `Emiş hızı ${n(s.h.emis.v)} m/s. Genelde 1,5 m/s altı istenir, emiş borusunu büyütün.`);
-  if (s.h.basma.v > 3.5) ek('uyari', `Basma hızı ${n(s.h.basma.v)} m/s. Genelde 3 m/s altı istenir, boruyu büyütmek basınç kazandırır.`);
-  if (s.h.kol.v > 3.5) ek('uyari', `Kollektör girişinde hız ${n(s.h.kol.v)} m/s: baştaki ve sondaki nozzle farklı basar. Çapı ya da kollektör sayısını artırın.`);
+  const [npshVar, npshGerek] = [n(s.npshVar), s.npshGerek === null ? '' : n(s.npshGerek)];
+  if (s.npshVar <= 0) ek('hata', 'Emişte su kaynar: pompa su çekemez. Sıcaklığı düşürün, tankı yükseltin ya da emişi rahatlatın.', 'Water boils at the suction: the pump cannot draw. Lower the temperature, raise the tank or reduce suction losses.', 'Wasser siedet in der Saugleitung: die Pumpe kann nicht ansaugen. Temperatur senken, Tank höher setzen oder Saugverluste verringern.');
+  else if (s.npshGerek !== null && s.npshVar < s.npshGerek) ek('hata', `Kavitasyon olur: emişte ${npshVar} m var, pompa ${npshGerek} m istiyor.`, `Cavitation: ${npshVar} m NPSH available, the pump requires ${npshGerek} m.`, `Kavitation: ${npshVar} m NPSH vorhanden, die Pumpe benötigt ${npshGerek} m.`);
+  else if (s.npshGerek !== null && s.npshVar < s.npshGerek + 1) ek('uyari', `Emiş payı dar: ${npshVar} m var, pompa ${npshGerek} m istiyor. En az 1 m pay bırakın.`, `Small NPSH margin: ${npshVar} m available, ${npshGerek} m required. Keep at least 1 m margin.`, `Geringe NPSH-Reserve: ${npshVar} m vorhanden, ${npshGerek} m erforderlich. Mindestens 1 m Reserve vorsehen.`);
+  else if (s.npshGerek === null && s.npshVar < 4) ek('uyari', `Emişte kalan ${npshVar} m. Bu pompanın NPSH değeri elde yok, katalogdan karşılaştırın.`, `${npshVar} m NPSH available. The required NPSH of this pump is not on file; compare with the catalogue.`, `${npshVar} m NPSH vorhanden. Der NPSH-Wert dieser Pumpe liegt nicht vor; mit dem Katalog vergleichen.`);
+  if (s.h.emis.v > 2) ek('uyari', `Emiş hızı ${n(s.h.emis.v)} m/s. Genelde 1,5 m/s altı istenir, emiş borusunu büyütün.`, `Suction velocity ${n(s.h.emis.v)} m/s. Usually below 1.5 m/s is recommended; enlarge the suction pipe.`, `Sauggeschwindigkeit ${n(s.h.emis.v)} m/s. Üblich sind unter 1,5 m/s; Saugleitung vergrößern.`);
+  if (s.h.basma.v > 3.5) ek('uyari', `Basma hızı ${n(s.h.basma.v)} m/s. Genelde 3 m/s altı istenir, boruyu büyütmek basınç kazandırır.`, `Discharge velocity ${n(s.h.basma.v)} m/s. Usually below 3 m/s is recommended; a larger pipe gains pressure.`, `Druckleitungsgeschwindigkeit ${n(s.h.basma.v)} m/s. Üblich sind unter 3 m/s; ein größeres Rohr bringt mehr Druck.`);
+  if (s.h.kol.v > 3.5) ek('uyari', `Kollektör girişinde hız ${n(s.h.kol.v)} m/s: baştaki ve sondaki nozzle farklı basar. Çapı ya da kollektör sayısını artırın.`, `Manifold inlet velocity ${n(s.h.kol.v)} m/s: first and last nozzles spray differently. Increase the diameter or number of manifolds.`, `Geschwindigkeit am Verteilereintritt ${n(s.h.kol.v)} m/s: erste und letzte Düse sprühen unterschiedlich. Durchmesser oder Anzahl der Verteiler erhöhen.`);
   if (s.mil && pompa.kW && s.mil > pompa.kW) {
     // Üretici bazı pompaları eğrinin sağ ucunda etiket gücünün üstünde yayımlar: kendi hızında yasak değil, bilinmesi gerekir
-    const kendiHizi = g.frekans <= pompa.hz * 1.001;
-    ek(kendiHizi ? 'uyari' : 'hata', `Motor zorlanır: ${n(s.mil, 2)} kW gerekiyor, motor ${n(pompa.kW, 2)} kW.${kendiHizi ? ' Katalog bu debiyi veriyor, sürekli çalışma için üreticiye sorun.' : ''}`);
+    const kendi = g.frekans <= pompa.hz * 1.001;
+    const [mil, kw] = [n(s.mil, 2), n(pompa.kW, 2)];
+    ek(kendi ? 'uyari' : 'hata', `Motor zorlanır: ${mil} kW gerekiyor, motor ${kw} kW.${kendi ? ' Katalog bu debiyi veriyor, sürekli çalışma için üreticiye sorun.' : ''}`, `Motor overload: ${mil} kW required, motor ${kw} kW.${kendi ? ' The catalogue lists this flow; ask the manufacturer about continuous duty.' : ''}`, `Motorüberlast: ${mil} kW erforderlich, Motor ${kw} kW.${kendi ? ' Der Katalog führt diesen Förderstrom; Dauerbetrieb beim Hersteller klären.' : ''}`);
   }
-  if (s.q > s.qMax * 0.95) ek('uyari', 'Pompa eğrisinin sağ ucunda çalışıyor. Daha büyük debili pompa ya da daha az nozzle düşünün.');
-  if (solda(pompa, s)) ek('uyari', `Pompa bu hatta büyük: ${n(s.q)} m³/h, önerilen en az ${n(s.f.egri[1][0])} m³/h. Sürekli çalışırsa ısınır ve yıpranır; daha küçük debili pompa seçin.`);
-  if (g.hedef && s.nozzleBasinc < g.hedef) ek('uyari', `Hedef ${n(g.hedef)} bar, nozzle'da ${n(s.nozzleBasinc, 2)} bar var.`);
+  if (s.q > s.qMax * 0.95) ek('uyari', 'Pompa eğrisinin sağ ucunda çalışıyor. Daha büyük debili pompa ya da daha az nozzle düşünün.', 'The pump runs at the right end of its curve. Consider a pump with higher flow or fewer nozzles.', 'Die Pumpe läuft am rechten Ende der Kennlinie. Pumpe mit größerem Förderstrom oder weniger Düsen vorsehen.');
+  if (solda(pompa, s)) ek('uyari', `Pompa bu hatta büyük: ${n(s.q)} m³/h, önerilen en az ${n(s.f.egri[1][0])} m³/h. Sürekli çalışırsa ısınır ve yıpranır; daha küçük debili pompa seçin.`, `Pump is oversized: ${n(s.q)} m³/h, recommended minimum ${n(s.f.egri[1][0])} m³/h. It overheats and wears in continuous duty; choose a smaller pump.`, `Pumpe ist überdimensioniert: ${n(s.q)} m³/h, empfohlenes Minimum ${n(s.f.egri[1][0])} m³/h. Im Dauerbetrieb Erwärmung und Verschleiß; kleinere Pumpe wählen.`);
+  if (g.hedef && s.nozzleBasinc < g.hedef) ek('uyari', `Hedef ${n(g.hedef)} bar, nozzle'da ${n(s.nozzleBasinc, 2)} bar var.`, `Target ${n(g.hedef)} bar, available at the nozzle ${n(s.nozzleBasinc, 2)} bar.`, `Zielwert ${n(g.hedef)} bar, an der Düse vorhanden ${n(s.nozzleBasinc, 2)} bar.`);
   return u;
 }
 

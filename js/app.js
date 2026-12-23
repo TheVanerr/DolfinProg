@@ -1,5 +1,5 @@
 /* DolfinProg kabuğu: soldaki uygulama çubuğu, yön, durum göstergesi, açılış.
-   Adres: #/ (ana sayfa) · #/<uygulama> · #/<uygulama>/<kayıt>/… (gerisini uygulamanın kendisi okur) */
+   Adres: #/ (ana sayfa) · #/<uygulama> · #/<uygulama>/<kayıt>/… (gerisini uygulamanın kendisi okur) · hesap uygulamalarında kayıt yoktur */
 
 import { avatar, h, simge, tarihSaat } from './arac.js';
 import { acilisIletisi, benimAdim, bildir, depo, guvenli, kapili, oturum } from './baglam.js';
@@ -37,7 +37,7 @@ function anaSayfa(kok) {
     async ciz() {
       const kayitlar = await depo.projeler();
       izgara.replaceChildren(...UYGULAMALAR.map((u) => {
-        const n = kayitlar.filter((k) => k.uygulama === u.kimlik).length;
+        const n = u.hesap ? 0 : kayitlar.filter((k) => k.uygulama === u.kimlik).length;
         return h('a', { class: 'kart uyg', href: u.adres || `#/${u.kimlik}`, ...(u.adres && { target: '_blank', rel: 'noopener' }) }, h('span', { class: 'uyg-im' }, simge(u.simge)), h('strong', {}, u.ad), h('p', {}, u.aciklama), n > 0 && h('span', { class: 'rozet' }, `${n} kayıt`));
       }));
     }
@@ -67,14 +67,15 @@ function girisSayfasi() {
 async function yonlendir() {
   if (kapili && !oturum.ben) { girisSayfasi(); return; }
   const no = (yonNo += 1);
-  const [, kimlik = '', id = ''] = (location.hash || '#/').split('/');
+  const [, kimlik = '', yol = ''] = (location.hash || '#/').split('/');
   const u = uygulama(kimlik);
+  const id = u && u.hesap ? '' : yol;
   const anahtar = u && u.yukle ? `${kimlik}/${id}` : '';
   if (sayfa && sayfa.anahtar === anahtar) { if (sayfa.altYol) await sayfa.altYol(); return; }
   const modul = anahtar ? await u.yukle() : null;
   if (no !== yonNo) return; // beklerken başka sayfaya geçildi
   if (sayfa) { if (sayfa.kapat) sayfa.kapat(); sayfa.kapandi = true; }
-  sayfa = !modul ? anaSayfa($('sayfa')) : id ? modul.kayitSayfasi($('sayfa'), id) : modul.listeSayfasi($('sayfa'));
+  sayfa = !modul ? anaSayfa($('sayfa')) : u.hesap ? modul.hesapSayfasiAc($('sayfa')) : id ? modul.kayitSayfasi($('sayfa'), id) : modul.listeSayfasi($('sayfa'));
   sayfa.anahtar = anahtar;
   document.body.dataset.sayfa = anahtar ? kimlik : 'ana';
   for (const a of $('uygulamalar').querySelectorAll('a')) a.setAttribute('aria-current', a.hash === (anahtar ? `#/${kimlik}` : '#/') ? 'page' : 'false');

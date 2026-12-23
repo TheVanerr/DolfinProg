@@ -1,7 +1,7 @@
 # DolfinProg
 
 Günlük işleri kolaylaştıran küçük uygulamaların tek adresi (PWA): **https://thevanerr.github.io/DolfinProg/**
-Uygulamalar soldaki çubuktadır. Şu an üç uygulama vardır: **Yıkama Testi**, **Pompa Hesabı**, **Hava Bıçağı**.
+Uygulamalar soldaki çubuktadır. **Yıkama Testi** kayıt tutar; **Pompa Hesabı**, **Hava Bıçağı** ve **Kapak Pnömatik** kayıtsız hesap sayfalarıdır.
 
 ## Yıkama Testi
 
@@ -12,7 +12,13 @@ Uygulamalar soldaki çubuktadır. Şu an üç uygulama vardır: **Yıkama Testi*
 - **Fotoğraf, PDF, video:** düğmeyle, sürükleyerek ya da yapıştırarak; dosya başına en çok 100 MB.
 - **Excel:** bütün testler ya da tek test.
 
-## Pompa Hesabı
+## Hesap sayfaları
+
+- Sayfa doğrudan hesapla açılır, sonuç yazarken değişir. Hiçbir şey kaydedilmez: girilenler yalnız açık sekmede durur, **Sıfırla** örnek değerlere döner.
+- **PDF rapor:** Türkçe, İngilizce, Almanca ya da üç dil tek dosyada. Ad ve not eklenebilir. İnternetsiz de çalışır.
+- Hesaplar kuramsaldır; gerçek makinede ölçümle karşılaştırılmadı.
+
+### Pompa Hesabı
 
 Tank, emiş, pompa, basma borusu, kollektör ve nozzle girilir; nozzle'daki basınç yazarken hesaplanır.
 
@@ -20,13 +26,17 @@ Tank, emiş, pompa, basma borusu, kollektör ve nozzle girilir; nozzle'daki bas�
 - **Bu hatta hangi pompa?** hedef basıncı tutan pompaları küçük motordan büyüğe sıralar.
 - Formüller ve kabuller: `js/pompahesap.js` başında.
 
-## Hava Bıçağı
+### Hava Bıçağı
 
 Blower, boru ve ağız ölçüsünden ağızdaki ve parçadaki hava hızı; ya da istenen hız için gereken blower. Formüller ve kaynaklar: `js/havahesap.js` başında.
 
-İki hesap da kuramsaldır; gerçek makinede manometre ya da hız ölçümüyle karşılaştırılmadı.
+### Kapak Pnömatik
 
-**Test modu:** soldaki düğme ya da https://thevanerr.github.io/DolfinProg/?test. Ayrı veritabanıyla açılır, gerçek kayıtlara ve internete bir şey yazmaz.
+KBN kapağının ağırlığı, silindirleri, süreleri ve hortumundan regülatör basıncı (bar) ile kompresör debisi (m³/dk; hava tanksız ve tanklı). Formüller ve kabuller: `js/kapakhesap.js` başında.
+
+## Test modu
+
+Soldaki düğme ya da https://thevanerr.github.io/DolfinProg/?test. Ayrı veritabanıyla açılır, gerçek kayıtlara ve internete bir şey yazmaz.
 
 ## Nasıl çalışır
 
@@ -51,4 +61,6 @@ Derleme ve paket yoktur, Node.js yeter.
 | Yayınla | `node araclar/yayinla.js "ne değişti"` |
 | Kapıyı kur ya da güncelle | `node araclar/kur.js` |
 
-Yeni uygulama: `js/uygulamalar.js`'e bir satır, kendi ekran dosyası, `sw.js` listesine dosya adı. Hesap uygulamaları haftalık yedekte (JSON) vardır, haftalık Excel'de yoktur. Excel'e girecekse `js/tablo.js` > `tablolar_`, ardından kapı güncellenir.
+Yeni uygulama: `js/uygulamalar.js`'e bir satır, kendi ekran dosyası, `sw.js` listesine dosya adı. Kayıtsız hesap sayfasında satıra `hesap: true` yazılır, rapor içeriği `js/rapor<ad>.js`'tedir. Kayıtlı uygulama Excel'e girecekse `js/tablo.js` > `tablolar_`, ardından kapı güncellenir.
+
+Rapordaki yazı tipi Inter'dir (SIL OFL): [lisans/Inter-OFL.txt](lisans/Inter-OFL.txt).

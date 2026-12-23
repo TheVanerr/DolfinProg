@@ -1,13 +1,13 @@
 /* Program dosyaları cihazda saklanır, bağlantı yokken de açılır. Önce ağ: internet varken hep yeni sürüm gelir.
    Veri (script.google.com) buradan geçmez. Aynı adreste başka Dolfin uygulamaları da var: yalnız kendi önbelleği silinir. */
 const ON_EK = 'dolfinprog-';
-const ONBELLEK = `${ON_EK}v2`;
+const ONBELLEK = `${ON_EK}v3`;
 const AG_BEKLEME = 4000;
 const DOSYALAR = [
   './', 'manifest.webmanifest', 'css/temel.css', 'css/stil.css', 'css/hesap.css', 'css/havabicagi.css',
   'js/app.js', 'js/arac.js', 'js/ayar.js', 'js/baglam.js', 'js/cekirdek.js', 'js/depo.js', 'js/foto.js', 'js/giris.js', 'js/gunluk.js', 'js/havabicagi.js', 'js/havahesap.js', 'js/kapi.js', 'js/ornek.js', 'js/ortam.js',
-  'js/pencere.js', 'js/pompa.js', 'js/pompahesap.js', 'js/pompaveri.js', 'js/cizim.js', 'js/surum.js', 'js/tablo.js', 'js/uygulamalar.js', 'js/yerel.js', 'js/yikama.js', 'js/yikamaveri.js', 'js/yukle.js', 'js/zip.js',
-  'assets/dolfin.png', 'assets/simge.svg', 'assets/simge-180.png', 'assets/simge-192.png', 'assets/simge-512.png', 'assets/simge-maskeli-512.png'
+  'js/pencere.js', 'js/pompa.js', 'js/pompahesap.js', 'js/pompaveri.js', 'js/cizim.js', 'js/surum.js', 'js/tablo.js', 'js/uygulamalar.js', 'js/yerel.js', 'js/dil.js', 'js/hesapsayfa.js', 'js/kapak.js', 'js/kapakhesap.js', 'js/pdf.js', 'js/rapor.js', 'js/raporhava.js', 'js/raporkapak.js', 'js/raporpompa.js', 'js/yikama.js', 'js/yikamaveri.js', 'js/yukle.js', 'js/zip.js',
+  'assets/dolfin.png', 'assets/rapor-normal.ttf', 'assets/rapor-kalin.ttf', 'assets/simge.svg', 'assets/simge-180.png', 'assets/simge-192.png', 'assets/simge-512.png', 'assets/simge-maskeli-512.png'
 ];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {

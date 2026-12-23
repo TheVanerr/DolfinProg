@@ -17,7 +17,7 @@ export function adimlar(en, sayi = 5) {
   return Array.from({ length: Math.ceil(en / adim - 1e-9) + 1 }, (_, i) => Number((i * adim).toPrecision(12)));
 }
 
-/** Eğri grafiği. seriler: [{ ad, sinif, noktalar: [[x, y]] }] · nokta: { x, y } · yaz: (x) → imlecin yanında görünecek yazı.
+/** Eğri grafiği. seriler: [{ ad, sinif, noktalar: [[x, y]] }] · nokta: { x, y, ad } · yaz: (x) → imlecin yanında görünecek yazı.
     Genişlik kutununki kadardır: telefonda yazılar küçülmez */
 export function grafik(kutu, { seriler, nokta, xAd, yAd, enX, enY, etiket, yaz }) {
   const en = Math.max(280, Math.round(kutu.clientWidth || 560));
@@ -51,6 +51,6 @@ export function grafik(kutu, { seriler, nokta, xAd, yAd, enX, enY, etiket, yaz }
   const lejant = document.createElement('div');
   lejant.className = 'g-lejant';
   for (const r of seriler) { const e = document.createElement('span'); e.className = r.sinif; e.textContent = r.ad; lejant.append(e); }
-  if (nokta) { const e = document.createElement('span'); e.className = 'nokta'; e.textContent = 'Çalışma noktası'; lejant.append(e); }
+  if (nokta) { const e = document.createElement('span'); e.className = 'nokta'; e.textContent = nokta.ad || 'Çalışma noktası'; lejant.append(e); }
   kutu.replaceChildren(lejant, svg, ipucu);
 }
